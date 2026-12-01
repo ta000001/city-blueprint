@@ -361,7 +361,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.95';
+const APP_VERSION='1.96';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1622,7 +1622,7 @@ const refDir=kind=>(kind==='structure'?SDIR:DIR);   // 参照 type 別の既定�
 async function pickDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-plan'}); DIR=h; try{await idbSet('dir_plan',h);}catch(_){} renderCfg(); status('保存先: '+h.name); }catch(_){} }
 async function pickStructDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'read',id:'cb-structure'}); SDIR=h; try{await idbSet('dir_structure',h);}catch(_){} renderCfg(); status('structure 読込先: '+h.name); }catch(_){} }
 async function pickLandDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-land'}); LDIR=h; try{await idbSet('dir_land',h);}catch(_){} renderCfg(); status('plan_land 保存/読込先: '+h.name); }catch(_){} }
-let planName='my_plan'; // ⑧ 保存時のファイル名（押下時にpromptの既定値、入力値を記憶）
+let planName='plan'; // ⑧ 保存時のファイル名（押下時にpromptの既定値、入力値を記憶）
 async function saveFile(text,fname){ await libPut(fname, text);   // アプリ内ライブラリにも保管（iOS等で名前解決に使う）
   if(DIR){ try{ if(await ensurePerm(DIR)){
     let exists=false; try{ await DIR.getFileHandle(fname); exists=true; }catch(_){}
