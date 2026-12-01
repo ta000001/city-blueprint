@@ -361,7 +361,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.92';
+const APP_VERSION='1.93';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1301,8 +1301,8 @@ function render(){
       ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
     if(SETTINGS.showH){ const h=(e.relPos||{}).h||0; let cx,cy; if(sh.shape==='RECT'){ const S=sh.body.map(p=>w2c(p.d,p.w)); cx=S.reduce((a,s)=>a+s[0],0)/S.length; cy=S.reduce((a,s)=>a+s[1],0)/S.length; } else { const c=w2c(sh.center.d,sh.center.w); cx=c[0]; cy=c[1]; } ctx.fillStyle='#F0D98A'; ctx.font='bold '+(12*devicePixelRatio)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('h'+h, cx, cy); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // h表示（エントリ中心に h 座標）
   });
-  if(SETTINGS.showSize){ ctx.fillStyle='#CDE8DF'; ctx.font=(9*devicePixelRatio)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; // サイズ(d/h/w)：各エントリ中心の少し下
-    plan.entries.forEach((e)=>{ const sz=entrySize(e), b=entryBBox(e); const [ax,ay]=w2c((b.d0+b.d1)/2,(b.w0+b.w1)/2); ctx.fillText('d'+sz.d+' h'+sz.h+' w'+sz.w, ax, ay+12*devicePixelRatio); });
+  if(SETTINGS.showSize){ ctx.fillStyle='#CDE8DF'; ctx.font='bold '+(12*devicePixelRatio)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; // サイズ(d/h/w)：各エントリ中心の少し下
+    plan.entries.forEach((e)=>{ const sz=entrySize(e), b=entryBBox(e); const [ax,ay]=w2c((b.d0+b.d1)/2,(b.w0+b.w1)/2); ctx.fillText('d'+sz.d+' h'+sz.h+' w'+sz.w, ax, ay+14*devicePixelRatio); });
     ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
   { const bn=ovl.bodyPairs, mn=ovl.marginPairs; let on=0; plan.entries.forEach((e,i)=>{ if(ovl.fpBad.has(i)||e.footprintOverflow) on++; }); // over=footprintはみ出し（自エントリ＋子plan）
     if(bn||mn||on){ ctx.fillStyle=(bn||on)?'#D24B4B':'#D9902B'; ctx.font='bold '+(13*devicePixelRatio)+'px monospace'; ctx.fillText('conflict: (body:'+bn+'、margin:'+mn+'、over:'+on+')', 8*devicePixelRatio, 20*devicePixelRatio); } }
@@ -1379,13 +1379,22 @@ function regionShape(e){
   for(let a=0;a<360;a+=30){ const rad=a*Math.PI/180; pts.push({d:c.d+r*Math.cos(rad), w:c.w+r*Math.sin(rad)}); }
   return {shape:'CIRCLE', center:c, r, rr:r, pts, reserved:pts, region:true};
 }
+// area ラベル描画の共通関数（plan=drawRegion / land=drawLandAreas で共用）。位置計算は一元化し、内容だけ opt で差し替える。
+function drawAreaLabels(e, sh, opt){ opt=opt||{}; const dpr=devicePixelRatio, rp=e.relPos||{}, h=(opt.h!=null)?opt.h:(rp.h||0);
+  let cx,cy,wpts; // 中心(screen)と四隅(world)
+  if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); cx=S.reduce((a,s)=>a+s[0],0)/S.length; cy=S.reduce((a,s)=>a+s[1],0)/S.length; wpts=sh.body; }
+  else { const c=w2c(sh.center.d,sh.center.w), o=sh.center, r=sh.r; cx=c[0]; cy=c[1]; wpts=[{d:o.d-r,w:o.w-r},{d:o.d+r,w:o.w-r},{d:o.d+r,w:o.w+r},{d:o.d-r,w:o.w+r}]; }
+  if(SETTINGS.showLabels){ const c0=w2c(rp.d||0,rp.w||0); ctx.fillStyle='#D4A93C'; ctx.font=(11*dpr)+'px monospace'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillText('▦ '+idOf(e), c0[0]+4, c0[1]-4); } // 名前=relPos原点
+  if(SETTINGS.showCoords){ const S=wpts.map(p=>w2c(p.d,p.w)); ctx.fillStyle='#8a9b97'; ctx.font=(8*dpr)+'px monospace'; S.forEach((sxy,k)=>{ const sx=sxy[0], sy=sxy[1]; ctx.textAlign=sx<cx?'right':'left'; ctx.textBaseline=sy<cy?'bottom':'top'; ctx.fillText('d'+Math.round(wpts[k].d)+' h'+h+' w'+Math.round(wpts[k].w), sx+(sx<cx?-2:2), sy+(sy<cy?-2:2)); }); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // 座標=四隅外向き
+  if(SETTINGS.showH||opt.hForce){ ctx.fillStyle=opt.hColor||'#F0D98A'; ctx.font='bold '+(12*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(opt.hText||('h'+h), cx, cy); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // h=中心
+  if(SETTINGS.showSize){ const sz=entrySize(e); ctx.fillStyle='#CDE8DF'; ctx.font='bold '+(12*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(opt.sizeText||('d'+sz.d+' h'+sz.h+' w'+sz.w), cx, cy+14*dpr); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // サイズ=中心やや下
+}
 function drawRegion(e,onSel){ const sh=regionShape(e);
   ctx.setLineDash([2,3]); ctx.lineWidth=onSel?2:1.2; ctx.strokeStyle=onSel?'#D4A93C':'#8A6E20'; ctx.fillStyle='rgba(212,169,60,.06)';
   if(sh.shape==='RECT'||sh.shape==='POLY'){ ctx.beginPath(); sh.body.forEach((pt,k)=>{const [x,y]=w2c(pt.d,pt.w); k?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.closePath(); ctx.fill(); ctx.stroke(); }
   else { const [cx,cy]=w2c(sh.center.d,sh.center.w); ctx.beginPath();ctx.arc(cx,cy,sh.r*camo.scale,0,7);ctx.fill();ctx.stroke(); }
   ctx.setLineDash([]);
-  if(SETTINGS.showLabels){ const c0=w2c((e.relPos||{}).d||0,(e.relPos||{}).w||0); ctx.fillStyle='#D4A93C'; ctx.font=(11*devicePixelRatio)+'px monospace'; ctx.fillText('▦ '+idOf(e), c0[0]+4, c0[1]-4); }
-  if(SETTINGS.showH){ let cx,cy; if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); cx=S.reduce((a,s)=>a+s[0],0)/S.length; cy=S.reduce((a,s)=>a+s[1],0)/S.length; } else { const c=w2c(sh.center.d,sh.center.w); cx=c[0]; cy=c[1]; } ctx.fillStyle='#F0D98A'; ctx.font='bold '+(12*devicePixelRatio)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('h'+((e.relPos||{}).h||0), cx, cy); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // h表示（area の h も中心に）
+  drawAreaLabels(e, sh); // 名前/座標/h/サイズの描画は共通関数（land と共用）
 }
 // 領域(world) / 子の確保領域 bbox / フィット判定
 function regionWorld(m){ const sh=regionShape(m);
@@ -1951,14 +1960,11 @@ function enforceParentChildLayers(){ let changed=0, loop=true, guard=0;
 function landAreaIdxs(){ const out=[]; plan.entries.forEach((e,i)=>{ if(isGroupParent(e)) out.push(i); }); return out; }
 // land：plan の area を「高さ」で色分け（ヒートマップと同じ landColor スケール）。選択中は枠強調＋リサイズハンドル。h表示で「L{layer} h{値}」。
 function drawLandAreas(hlo, hspan){ const s=camo.scale, HS=4*devicePixelRatio, sL=SETTINGS.showLabels, sC=SETTINGS.showCoords, sH=SETTINGS.showH, sS=SETTINGS.showSize;
-  landAreaIdxs().forEach(i=>{ const e=plan.entries[i], on=(i===sel||selset.has(i)), L=areaLayer(e), col=landColor((areaH(e)-hlo)/hspan), sh=regionShape(e), dpr=devicePixelRatio; ctx.lineWidth=on?3:1.6; ctx.strokeStyle=on?'#FFFFFF':col; let cx,cy,wpts,lorg;
-    if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.stroke(); cx=S.reduce((a,p)=>a+p[0],0)/S.length; cy=S.reduce((a,p)=>a+p[1],0)/S.length; wpts=sh.body; lorg=w2c(sh.body[0].d,sh.body[0].w); if(on){ ctx.fillStyle='#FFFFFF'; S.forEach(p=>ctx.fillRect(p[0]-HS,p[1]-HS,HS*2,HS*2)); } }
-    else { const [c0,c1]=w2c(sh.center.d,sh.center.w), r=sh.r*s, c=sh.center; ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.fill(); ctx.restore(); ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.stroke(); cx=c0; cy=c1; wpts=[{d:c.d-sh.r,w:c.w-sh.r},{d:c.d+sh.r,w:c.w-sh.r},{d:c.d+sh.r,w:c.w+sh.r},{d:c.d-sh.r,w:c.w+sh.r}]; lorg=[c0,c1]; if(on){ ctx.fillStyle='#FFFFFF'; const [hx,hy]=w2c(sh.center.d,sh.center.w+sh.r); ctx.fillRect(hx-HS,hy-HS,HS*2,HS*2); } }
-    // 表示ラベルの位置は plan 側に合わせる：名前=隅(relDir回転)／座標=四隅外向き／h=中心／サイズ=中心やや下
-    if(sL){ const lang={FRONT:0,RIGHT:Math.PI/2,BACK:Math.PI,LEFT:-Math.PI/2}[e.relDir||'FRONT']||0; ctx.save(); ctx.translate(lorg[0],lorg[1]); ctx.rotate(lang); ctx.fillStyle='#DCE5E2'; ctx.font=(11*dpr)+'px monospace'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillText(idOf(e),4,-4); ctx.restore(); }
-    if(sC){ const S=wpts.map(p=>w2c(p.d,p.w)), h=areaH(e); ctx.fillStyle='#8a9b97'; ctx.font=(8*dpr)+'px monospace'; S.forEach((sxy,k)=>{ const sx=sxy[0], sy=sxy[1]; ctx.textAlign=sx<cx?'right':'left'; ctx.textBaseline=sy<cy?'bottom':'top'; ctx.fillText('d'+Math.round(wpts[k].d)+' h'+h+' w'+Math.round(wpts[k].w), sx+(sx<cx?-2:2), sy+(sy<cy?-2:2)); }); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
-    if(sH||on){ ctx.fillStyle=on?'#FFFFFF':'#F0D98A'; ctx.font='bold '+(12*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('L'+L+' h'+areaH(e), cx, cy); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
-    if(sS){ const sz=entrySize(e); ctx.fillStyle='#CDE8DF'; ctx.font=(9*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('d'+sz.d+' w'+sz.w, cx, cy+12*dpr); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
+  landAreaIdxs().forEach(i=>{ const e=plan.entries[i], on=(i===sel||selset.has(i)), L=areaLayer(e), col=landColor((areaH(e)-hlo)/hspan), sh=regionShape(e); ctx.lineWidth=on?3:1.6; ctx.strokeStyle=on?'#FFFFFF':col;
+    if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.stroke(); if(on){ ctx.fillStyle='#FFFFFF'; S.forEach(p=>ctx.fillRect(p[0]-HS,p[1]-HS,HS*2,HS*2)); } }
+    else { const [c0,c1]=w2c(sh.center.d,sh.center.w), r=sh.r*s; ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.fill(); ctx.restore(); ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.stroke(); if(on){ ctx.fillStyle='#FFFFFF'; const [hx,hy]=w2c(sh.center.d,sh.center.w+sh.r); ctx.fillRect(hx-HS,hy-HS,HS*2,HS*2); } }
+    // 表示ラベルは plan(drawRegion) と共通関数で描画。land 固有の内容(L付きh・選択時強制/白・サイズd/w)だけ opt で差し替え。
+    const sz=entrySize(e); drawAreaLabels(e, sh, { h:areaH(e), hText:'L'+L+' h'+areaH(e), hForce:on, hColor:on?'#FFFFFF':'#F0D98A', sizeText:'d'+sz.d+' w'+sz.w });
   }); }
 // --- 編集（ポインタ・配置タブ風：選択/移動/リサイズ） ---
 function landWorldAt(e){ const r=cv.getBoundingClientRect(), px=(e.clientX-r.left)*devicePixelRatio, py=(e.clientY-r.top)*devicePixelRatio; return { d:Math.round((camo.y-py)/camo.scale), w:Math.round((px-camo.x)/camo.scale), px, py }; }
