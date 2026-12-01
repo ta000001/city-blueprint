@@ -361,7 +361,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.93';
+const APP_VERSION='1.94';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1767,8 +1767,8 @@ function savePreset(e,t,name){ name=(name||'').trim();
 // 全ユーザープリセットを1ファイルに書き出す（master presets.json と同形式 {version,presets:{type:{name:def}}}）
 async function exportAllPresets(){ const has=Object.keys(USER_PRESETS).some(t=>Object.keys(USER_PRESETS[t]||{}).length); if(!has){ pmsg('書出不可：ユーザープリセットがありません',1); return; }
   const text=JSON.stringify({version:APP_VERSION, presets:USER_PRESETS},null,2);
-  if(window.showSaveFilePicker){ // 対応環境：保存先ファイルを指定して保存
-    try{ const h=await window.showSaveFilePicker({suggestedName:'user_presets.json', types:[{description:'JSON',accept:{'application/json':['.json']}}]}); const w=await h.createWritable(); await w.write(text); await w.close(); pmsg('書き出しました：'+h.name); }
+  if(window.showSaveFilePicker){ // 対応環境：保存先ファイルを指定して保存（設定した preset フォルダを初期表示）
+    try{ const opts={suggestedName:'user_presets.json', types:[{description:'JSON',accept:{'application/json':['.json']}}], id:'cb-presets'}; if(PDIR) opts.startIn=PDIR; const h=await window.showSaveFilePicker(opts); const w=await h.createWritable(); await w.write(text); await w.close(); pmsg('書き出しました：'+h.name); }
     catch(err){ if(err&&err.name!=='AbortError') pmsg('書出失敗：'+errText(err),1); } return;
   }
   let name=prompt('書き出すファイル名', 'user_presets'); if(name===null) return; // 非対応(iOS等)は名前指定ダウンロード
