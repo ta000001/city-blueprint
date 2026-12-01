@@ -52,7 +52,7 @@ input[type=number]{width:56px}
 .cols{display:flex;gap:10px;align-items:flex-start}
 .cols .col{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
 @media(max-width:860px){.cols{flex-direction:column;align-items:stretch}.cols .col{display:contents}
-  .p-preview{order:1}.p-params{order:2}.p-entries{order:3}.p-json{order:4}.p-land{order:5}.p-landjson{order:6}} /* スマホ: プレビュー→パラメータ→エントリ→JSON→地形設定→地形JSON */
+  .p-preview{order:1}.p-params{order:2}.p-entries{order:3}.p-json{order:4}.p-land{order:5}.p-landjson{order:6}.p-nest{order:2}} /* スマホ: プレビュー→パラメータ→エントリ→JSON→地形設定→地形JSON／nestはプレビュー直下 */
 .sub2{font-size:10px;color:var(--brass);letter-spacing:.08em;margin:8px 0 2px;font-weight:600}
 .divider{border-top:1px solid var(--brass);margin:8px 0 6px}
 .panel{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:8px}
@@ -208,6 +208,21 @@ body.mode-land .landtools{display:flex}
 .landlegend{display:none;align-items:center;gap:6px;font-size:11px;color:var(--dim)}
 body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:8px;background:rgba(16,23,26,.78);border:1px solid var(--rule);border-radius:6px;padding:3px 7px;pointer-events:none} /* 描画エリア内 右上に凡例（land のみ） */
 .landlegend .bar{width:96px;height:11px;border-radius:3px;background:linear-gradient(90deg,#2b6fb0,#49a37b,#d9c24a,#d9902b,#d24b4b)}
+/* nest タブ：プレビュー(plan同一)＋ネストツリー */
+.p-nest{display:none}
+body.mode-nest .p-nest{display:block}
+body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{display:none}
+.ntree{display:flex;flex-direction:column;gap:3px;max-height:72vh;overflow:auto;padding:4px;min-height:40px;border:1px dashed transparent;border-radius:8px}
+.ntree.root-ok{border-color:var(--brass)}
+.nrow{display:flex;align-items:center;gap:6px;padding:4px 6px;background:var(--panel2);border:1px solid var(--rule);border-radius:7px;cursor:pointer;font-size:12px;user-select:none;touch-action:none}
+.nrow.on{border-color:var(--brass);background:rgba(212,169,60,.12)}
+.nrow.par{font-weight:600}
+.nrow.dragging{opacity:.45}
+.nrow.drop-ok{border-color:#4F8A7B;background:rgba(79,138,123,.20)}
+.nrow.drop-bad{border-color:#D24B4B;background:rgba(210,75,75,.14)}
+.ndrag{color:var(--dim);cursor:grab;font-size:13px;flex:0 0 auto;touch-action:none}
+.nlbl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nlbl .nt{color:var(--chalk)} .nlbl .nm{color:var(--dim);font-size:11px}
 </style>
 </head>
 <body>
@@ -224,6 +239,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 <div class="tabbar">
   <button id="tab-plan" class="on" title="建物/エリアの配置">plan</button>
   <button id="tab-land" title="地形(landform)の編集">land</button>
+  <button id="tab-nest" title="エリアのネスト構造を確認・変更">nest</button>
 </div>
 <div class="cols">
   <div class="col">
@@ -268,6 +284,10 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
     <div class="panel p-landjson">
       <h2 id="lf-jtitle">plan_land.json</h2>
       <textarea id="landjson" readonly spellcheck="false" style="margin-top:0"></textarea>
+    </div>
+    <div class="panel p-nest">
+      <div class="ph"><h2>ネスト <span class="qbtn" id="nest-help" role="button" tabindex="0" title="ネストの説明">?</span></h2></div>
+      <div id="nesttree"></div>
     </div>
   </div>
 </div>
@@ -351,6 +371,10 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 <p><b>保存／開く</b>は画面右上のアイコン（land タブでは地形用に切り替わります）。保存すると plan 側に <b>landform</b> 参照が付きます。<b>「この地形を plan に」</b>ボタンで参照の設定／解除を手動で切り替えられます（解除すると mod は整地をスキップ）。保存先は ⚙設定の <b>保存先/読込フォルダ（plan_land）</b> で指定できます。</p>
 <p>mod：plan 建築の前に <b>landform builder</b> が各列を <b>[⑤..④]=⑥ 充填＋[④+1..①]=air 除去</b>で整地します（水系は今後）。</p>
 </div></div></div>
+<div class="modal" id="nesthelp"><div class="m"><h3>ネスト</h3><div class="hbody">
+<p>エントリの<b>親子（グループ）</b>を一覧ツリーで確認・変更します。各ノードの<b>ハンドル（⠿）をドラッグ</b>して別の area ノードへ<b>ドロップ</b>すると、その配下へネストします。<b>ツリーのルート余白へドロップ</b>するとネストを解除します。ノードを<b>タップ</b>するとプレビューで選択・強調します（plan タブと同じ配置図を連動表示）。</p>
+<p>親になれるのは <b>area／childplan</b>（randomarea は子専用＝親にできません）。<b>自身・子孫</b>へはネストできません（循環防止）。地形では <b>親 layer＜子 layer</b> を保つため、必要に応じて<b>子の layer を自動で引き上げ</b>ます。</p>
+</div></div></div>
 <div class="modal" id="areahelp"><div class="m"><h3>area（基底 / childplan / randomarea）</h3><div class="hbody">
 <p><b>area</b> は子エントリを束ねる枠です（meta 扱い・mod は無視）。region（RECT＝depth/width ／ CIRCLE＝diameter）を持ち、プレビューで <b>角・縁ドラッグ</b>または数値で大きさを変えられます。親を選ぶと子も一緒に選択・移動・削除されます。<b>childplan / randomarea は area の派生</b>です。</p>
 <p><b>area（基底）</b>：ランダム機能を持たないグループ用の枠です。追加メニューから直接作って空のエリアを置き、各エントリの <b>group</b> でこの area 配下へまとめます。<b>area/childplan はパラメータ欄の group で他の area 配下へネストできます（land タブでも可）</b>。地形では <b>親の layer＜子の layer</b> を保つため、ネストや layer 変更で条件を満たさなくなると<b>子の layer を自動で引き上げます</b>（メッセージ表示・禁止はしません）。randomarea 配下へのネストはできません（再抽選で消えるため）。</p>
@@ -361,7 +385,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.97';
+const APP_VERSION='1.98';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -702,7 +726,48 @@ function renderEntries(){
     ul.appendChild(li);
   });
   updateTools();
+  if(MODE==='nest') renderNestTree(); // nest タブのツリーも選択・構造変更に追従
 }
+// --- ネスト（nest タブ）：親子ツリー＋ドラッグ&ドロップで group 変更（既存 e.group / enforceParentChildLayers を再利用） ---
+function nestNodeLabel(e){ const rp=e.relPos||{}, isA=Area.is(e), L=(isA&&e.params&&e.params.layer!=null)?(' · L'+(e.params.layer||0)):'';
+  return '<span class="nt">'+idOf(e)+'</span> <span class="nm">'+e.type+' · d'+(rp.d||0)+' h'+(rp.h||0)+' w'+(rp.w||0)+L+'</span>'; }
+function renderNestTree(){ const box=$('#nesttree'); if(!box) return;
+  const byId={}; plan.entries.forEach((e,i)=>{ if(e.id) byId[e.id]=i; });
+  const isRoot=(e)=>{ const g=e.group; return !g || byId[g]===undefined || !Area.is(plan.entries[byId[g]]); }; // group 未設定／親不明／親が area でない＝ルート
+  const visited=new Set(); let html='';
+  const emit=(i,depth)=>{ if(visited.has(i)) return; visited.add(i); const e=plan.entries[i], on=(i===sel||selset.has(i));
+    html+='<div class="nrow'+(on?' on':'')+(Area.is(e)?' par':'')+'" data-i="'+i+'"'+(e.id?(' data-id="'+e.id+'"'):'')+' style="margin-left:'+(depth*16)+'px">'
+       +'<span class="ndrag" title="ドラッグして親を変更（ルート余白へドロップで解除）">⠿</span><span class="nlbl">'+nestNodeLabel(e)+'</span></div>';
+    childIdxsOf(i).forEach(c=>emit(c,depth+1)); };
+  plan.entries.forEach((e,i)=>{ if(isRoot(e)) emit(i,0); });
+  plan.entries.forEach((e,i)=>{ if(!visited.has(i)) emit(i,0); }); // 取りこぼし防止（循環group等）
+  box.innerHTML='<div class="ntree" id="nroot">'+html+'</div>';
+  wireNestDrag(box.querySelector('#nroot')); }
+function validNestDrop(srcI,tgtI){ const s=plan.entries[srcI], t=plan.entries[tgtI]; if(!s||!t||srcI===tgtI) return false;
+  if(!Area.is(t)||!t.id) return false;                 // 親候補は area 系のみ
+  if(descendantIds(s).has(t.id)) return false;          // 自身/子孫＝循環
+  if(Area.is(s)&&Area.hasRandom(t)) return false;        // randomarea 配下に area は不可（既存ルール）
+  if(s.group===t.id) return false;                      // 既に同じ親＝no-op
+  return true; }
+function applyNest(srcI,tgtI){ if(!validNestDrop(srcI,tgtI)){ status('そこへはネストできません（自身/子孫・randomarea 配下・親候補以外）'); return; }
+  snapshot(); const s=plan.entries[srcI], t=plan.entries[tgtI]; s.group=t.id; const n=enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト: '+idOf(s)+' → '+idOf(t)+(n?('（子の layer を自動引上げ '+n+'件）'):'')); }
+function applyUnnest(srcI){ const s=plan.entries[srcI]; if(!s||!s.group) return; snapshot(); delete s.group; enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト解除: '+idOf(s)); }
+function wireNestDrag(root){ if(!root) return; let overEl=null;
+  root.querySelectorAll('.nrow').forEach(row=>{
+    row.onclick=(ev)=>{ if(ev.target.closest('.ndrag')) return; const i=+row.dataset.i, e=plan.entries[i]; selParentChildren(i); cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); };
+    const h=row.querySelector('.ndrag'); if(!h) return;
+    h.onpointerdown=(ev)=>{ ev.preventDefault(); ev.stopPropagation(); const srcI=+row.dataset.i, sx=ev.clientX, sy=ev.clientY; let moved=false; row.classList.add('dragging'); try{h.setPointerCapture(ev.pointerId);}catch(_){}
+      const clearOver=()=>{ if(overEl){ overEl.classList.remove('drop-ok','drop-bad'); overEl=null; } };
+      const move=(e2)=>{ if(!moved && Math.hypot(e2.clientX-sx,e2.clientY-sy)<5) return; moved=true; // 微小移動はタップ扱い
+        const el=document.elementFromPoint(e2.clientX,e2.clientY); const tgt=el&&el.closest?el.closest('.nrow'):null; const inRoot=el&&el.closest?!!el.closest('#nroot'):false;
+        if(overEl&&overEl!==tgt) clearOver();
+        root.classList.toggle('root-ok', inRoot && (!tgt||tgt===row));
+        if(tgt&&tgt!==row){ const ok=validNestDrop(srcI, +tgt.dataset.i); tgt.classList.add(ok?'drop-ok':'drop-bad'); overEl=tgt; } };
+      const up=(e2)=>{ document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); row.classList.remove('dragging'); root.classList.remove('root-ok'); clearOver();
+        if(!moved) return; // ドラッグしていない＝no-op（タップは行 onclick が選択を処理）
+        const el=document.elementFromPoint(e2.clientX,e2.clientY); const tgt=el&&el.closest?el.closest('.nrow'):null; const inRoot=el&&el.closest?!!el.closest('#nroot'):false;
+        if(tgt&&tgt!==row) applyNest(srcI, +tgt.dataset.i); else if(inRoot&&!tgt) applyUnnest(srcI); }; // ルート余白(行以外)へのドロップで解除
+      document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); }; }); }
 // 基本フィールドの確定値表示（結果列用）
 function basicVal(e,k){ const rp=e.relPos||{};
   if(k==='relPos') return 'd'+(rp.d||0)+' h'+(rp.h||0)+' w'+(rp.w||0);
@@ -1905,14 +1970,15 @@ function landMinMax(stride){ stride=Math.max(1,stride|0); let lo=-1,hi=-1; const
 function landHeightRange(){ let lo=Infinity,hi=-Infinity; const h=land&&land.heights; if(h) for(let i=0;i<h.length;i++){ const v=h[i]; if(v===-1) continue; if(v<lo)lo=v; if(v>hi)hi=v; }
   landAreaIdxs().forEach(i=>{ const e=plan.entries[i]; if(areaLayer(e)>0){ const v=areaH(e); if(v<lo)lo=v; if(v>hi)hi=v; } });
   if(lo===Infinity){ lo=0; hi=0; } return [lo,hi]; }
-function setTab(m){ MODE=m; document.body.classList.toggle('mode-land', m==='land');
-  const tp=$('#tab-plan'), tl=$('#tab-land'); if(tp) tp.classList.toggle('on', m==='plan'); if(tl) tl.classList.toggle('on', m==='land');
+function setTab(m){ MODE=m; document.body.classList.toggle('mode-land', m==='land'); document.body.classList.toggle('mode-nest', m==='nest');
+  [['tab-plan','plan'],['tab-land','land'],['tab-nest','nest']].forEach(([id,mm])=>{ const b=$('#'+id); if(b) b.classList.toggle('on', m===mm); });
   const sv=$('#save'), op=$('#open'); if(sv){ sv.title=(m==='land')?'地形を保存（Ctrl/⌘+S）':'plan を保存（保存先フォルダを選んで保存・Ctrl/⌘+S）'; sv.setAttribute('aria-label',(m==='land')?'地形を保存':'保存'); } if(op){ op.title=(m==='land')?'地形を開く':'plan を開く'; op.setAttribute('aria-label',(m==='land')?'地形を開く':'開く'); } // 右上アイコンはタブ連動
   if(m==='land'){ ensureLand(); landSyncGrid();
     multiMode=false; rangeMode=false; rangeBand=null; updateMultiBtn(); // land は単一選択のみ（複数/範囲選択は使わない）
     if(sel>=0 && !(plan.entries[sel] && isGroupParent(plan.entries[sel]))) selOne(-1); // land は area のみ編集：area 以外を選択したままタブ移動したら解除
     else if(sel>=0) selOne(sel); // area 選択は単一に正規化（子を selset に含めない＝複数選択化を防ぐ）
     renderLandCtrl(); renderLandJson(); if(!plan.footprint) status('地形には plan の footprint が必要です：配置タブで設定してください', 6000); else status('地形: area を追加/選択→layer と高さh を設定→「生成」で勾配を作成', 6000); }
+  else if(m==='nest'){ renderNestTree(); status('ネスト：ノードの ⠿ ハンドルをドラッグして親 area へドロップ／ルート余白へドロップで解除', 6000); }
   renderEntries(); renderEditor(); render(); } // タブ切替でエントリ一覧の絞り込み(land=areaのみ)とパラメータ欄も更新
 // --- 描画（render() から MODE==='land' のとき呼ぶ。grid/原点は描画済み） ---
 function renderLand(){ const g=landSyncGrid();
@@ -2163,6 +2229,9 @@ function boot(){
   // 地形 landform タブ
   if($('#tab-plan')) $('#tab-plan').onclick=()=>setTab('plan');
   if($('#tab-land')) $('#tab-land').onclick=()=>setTab('land');
+  if($('#tab-nest')) $('#tab-nest').onclick=()=>setTab('nest');
+  if($('#nest-help')) $('#nest-help').onclick=()=>$('#nesthelp').classList.add('on');
+  if($('#nesthelp')) $('#nesthelp').onclick=e=>{if(e.target.id==='nesthelp')$('#nesthelp').classList.remove('on');};
   wireSteppers(document);
   if($('#lf-add-rect')) $('#lf-add-rect').onclick=()=>landAddArea('RECT');
   if($('#lf-add-circle')) $('#lf-add-circle').onclick=()=>landAddArea('CIRCLE');
