@@ -361,7 +361,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.91';
+const APP_VERSION='1.92';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1951,16 +1951,14 @@ function enforceParentChildLayers(){ let changed=0, loop=true, guard=0;
 function landAreaIdxs(){ const out=[]; plan.entries.forEach((e,i)=>{ if(isGroupParent(e)) out.push(i); }); return out; }
 // land：plan の area を「高さ」で色分け（ヒートマップと同じ landColor スケール）。選択中は枠強調＋リサイズハンドル。h表示で「L{layer} h{値}」。
 function drawLandAreas(hlo, hspan){ const s=camo.scale, HS=4*devicePixelRatio, sL=SETTINGS.showLabels, sC=SETTINGS.showCoords, sH=SETTINGS.showH, sS=SETTINGS.showSize;
-  landAreaIdxs().forEach(i=>{ const e=plan.entries[i], on=(i===sel||selset.has(i)), L=areaLayer(e), col=landColor((areaH(e)-hlo)/hspan), sh=regionShape(e); ctx.lineWidth=on?3:1.6; ctx.strokeStyle=on?'#FFFFFF':col; let cx,topY;
-    if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.stroke(); cx=S.reduce((a,p)=>a+p[0],0)/S.length; topY=Math.min(...S.map(p=>p[1])); if(on){ ctx.fillStyle='#FFFFFF'; S.forEach(p=>ctx.fillRect(p[0]-HS,p[1]-HS,HS*2,HS*2)); } }
-    else { const [c0,c1]=w2c(sh.center.d,sh.center.w), r=sh.r*s; ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.fill(); ctx.restore(); ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.stroke(); cx=c0; topY=c1-r; if(on){ ctx.fillStyle='#FFFFFF'; const [hx,hy]=w2c(sh.center.d,sh.center.w+sh.r); ctx.fillRect(hx-HS,hy-HS,HS*2,HS*2); } }
-    // ラベルは上辺の上に段組みで積む（下→上：L+h → 名前）。座標は上辺の下。重なり防止。
-    const dpr=devicePixelRatio; let ly=topY-2*dpr; ctx.textAlign='center';
-    if(sH||on){ ctx.fillStyle=on?'#FFFFFF':col; ctx.font='bold '+(11*dpr)+'px monospace'; ctx.textBaseline='bottom'; ctx.fillText('L'+L+' h'+areaH(e), cx, ly); ly-=12*dpr; }
-    if(sL){ ctx.fillStyle='#DCE5E2'; ctx.font=(11*dpr)+'px monospace'; ctx.textBaseline='bottom'; ctx.fillText(idOf(e), cx, ly); ly-=12*dpr; }
-    if(sC){ const rp=e.relPos||{}; ctx.fillStyle='#8a9b97'; ctx.font=(9*dpr)+'px monospace'; ctx.textBaseline='top'; ctx.fillText('d'+(rp.d||0)+' h'+(rp.h||0)+' w'+(rp.w||0), cx, topY+2*dpr); }
-    if(sS){ const sz=entrySize(e); ctx.fillStyle='#CDE8DF'; ctx.font=(9*dpr)+'px monospace'; ctx.textBaseline='top'; ctx.fillText('d'+sz.d+' w'+sz.w, cx, topY+(sC?14:2)*dpr); } // area のサイズ(d/w)
-    ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+  landAreaIdxs().forEach(i=>{ const e=plan.entries[i], on=(i===sel||selset.has(i)), L=areaLayer(e), col=landColor((areaH(e)-hlo)/hspan), sh=regionShape(e), dpr=devicePixelRatio; ctx.lineWidth=on?3:1.6; ctx.strokeStyle=on?'#FFFFFF':col; let cx,cy,wpts,lorg;
+    if(sh.shape==='RECT'||sh.shape==='POLY'){ const S=sh.body.map(p=>w2c(p.d,p.w)); ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); ctx.restore(); ctx.beginPath(); S.forEach((p,k)=>k?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.stroke(); cx=S.reduce((a,p)=>a+p[0],0)/S.length; cy=S.reduce((a,p)=>a+p[1],0)/S.length; wpts=sh.body; lorg=w2c(sh.body[0].d,sh.body[0].w); if(on){ ctx.fillStyle='#FFFFFF'; S.forEach(p=>ctx.fillRect(p[0]-HS,p[1]-HS,HS*2,HS*2)); } }
+    else { const [c0,c1]=w2c(sh.center.d,sh.center.w), r=sh.r*s, c=sh.center; ctx.save(); ctx.globalAlpha=on?0.2:0.14; ctx.fillStyle=col; ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.fill(); ctx.restore(); ctx.beginPath(); ctx.arc(c0,c1,r,0,7); ctx.stroke(); cx=c0; cy=c1; wpts=[{d:c.d-sh.r,w:c.w-sh.r},{d:c.d+sh.r,w:c.w-sh.r},{d:c.d+sh.r,w:c.w+sh.r},{d:c.d-sh.r,w:c.w+sh.r}]; lorg=[c0,c1]; if(on){ ctx.fillStyle='#FFFFFF'; const [hx,hy]=w2c(sh.center.d,sh.center.w+sh.r); ctx.fillRect(hx-HS,hy-HS,HS*2,HS*2); } }
+    // 表示ラベルの位置は plan 側に合わせる：名前=隅(relDir回転)／座標=四隅外向き／h=中心／サイズ=中心やや下
+    if(sL){ const lang={FRONT:0,RIGHT:Math.PI/2,BACK:Math.PI,LEFT:-Math.PI/2}[e.relDir||'FRONT']||0; ctx.save(); ctx.translate(lorg[0],lorg[1]); ctx.rotate(lang); ctx.fillStyle='#DCE5E2'; ctx.font=(11*dpr)+'px monospace'; ctx.textAlign='left'; ctx.textBaseline='alphabetic'; ctx.fillText(idOf(e),4,-4); ctx.restore(); }
+    if(sC){ const S=wpts.map(p=>w2c(p.d,p.w)), h=areaH(e); ctx.fillStyle='#8a9b97'; ctx.font=(8*dpr)+'px monospace'; S.forEach((sxy,k)=>{ const sx=sxy[0], sy=sxy[1]; ctx.textAlign=sx<cx?'right':'left'; ctx.textBaseline=sy<cy?'bottom':'top'; ctx.fillText('d'+Math.round(wpts[k].d)+' h'+h+' w'+Math.round(wpts[k].w), sx+(sx<cx?-2:2), sy+(sy<cy?-2:2)); }); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
+    if(sH||on){ ctx.fillStyle=on?'#FFFFFF':'#F0D98A'; ctx.font='bold '+(12*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('L'+L+' h'+areaH(e), cx, cy); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
+    if(sS){ const sz=entrySize(e); ctx.fillStyle='#CDE8DF'; ctx.font=(9*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('d'+sz.d+' w'+sz.w, cx, cy+12*dpr); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; }
   }); }
 // --- 編集（ポインタ・配置タブ風：選択/移動/リサイズ） ---
 function landWorldAt(e){ const r=cv.getBoundingClientRect(), px=(e.clientX-r.left)*devicePixelRatio, py=(e.clientY-r.top)*devicePixelRatio; return { d:Math.round((camo.y-py)/camo.scale), w:Math.round((px-camo.x)/camo.scale), px, py }; }
