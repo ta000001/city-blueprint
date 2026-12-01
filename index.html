@@ -361,7 +361,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 </div></div></div>
 
 <script>
-const APP_VERSION='1.94';
+const APP_VERSION='1.95';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1835,7 +1835,7 @@ function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE===
         ? ('<div class="cfgfill" style="font-size:12px;line-height:1.6">現在：<b>'+(PDIR?(PDIR.name+'/'):'未設定（端末内のみ）')+'</b></div><div class="cfgfoot"><button id="cfg-pickpdir">フォルダを選択</button>'+(PDIR?' <button id="cfg-clearpdir">解除</button>':'')+'</div>')
         : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（プリセットは端末内に保存・書出/取込は可）</div>')
     +'</div>';
-  b.innerHTML = landT ? (secTerr + secDir + secLDir) : (secScatter + secDir + secSDir + secPDir); // land=地形パラメータ＋plan/plan_landフォルダ／plan=散布＋plan/structure/presetフォルダ
+  b.innerHTML = landT ? (secTerr + secLDir) : (secScatter + secDir + secSDir + secPDir); // land=地形パラメータ＋plan_landフォルダ／plan=散布＋plan/structure/presetフォルダ。plan保存はplanタブのみ=plan(DIR)設定もplanタブのみ
   const bind=(key,min)=>{ const el=$('#cfg-'+key); if(el) el.oninput=()=>{ SETTINGS[key]=Math.max(min||0,Math.round(+el.value||0)); saveSettings(); }; };
   bind('scCand',1); bind('scTries',1);
   const reParams=()=>{ if(sel>=0 && Area.is(plan.entries[sel])) renderTParams(); }; // 地形パラメータ設定の変更をパラメータ欄へ反映
