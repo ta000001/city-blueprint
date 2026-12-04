@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.07';
+const APP_VERSION='2.08';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -606,8 +606,7 @@ const FP = {
 };
 const shapeFromFp=FP.shape; // 後方互換の別名（新規は FP.shape を使う）
 // 親(randomarea)を選んだら複数選択モードONにして子も選択状態にする（primaryは親のまま）
-function selParentChildren(i){ selOne(i); const ch=childIdxsOf(i);
-  if(ch.length){ ch.forEach(j=>selset.add(j)); if(!multiMode){ multiMode=true; updateMultiBtn(); } } } // 親選択で複数ON（プレビュー/エントリ一覧）。※ツリーのリストは selOne を使い本関数を呼ばない＝暗黙ONしない
+function selParentChildren(i){ selOne(i); const ch=childIdxsOf(i); if(ch.length) ch.forEach(j=>selset.add(j)); } // 親+子を強調選択。※複数選択モードの自動ONはしない（全タブ共通・複数選択は明示操作＝ボタン/ダブルクリック/範囲ドラッグのみ）
 // 複数選択モード中のトグル：親を選択に加えたら子も追加、親を外したら子も外す
 function selToggleParentChildren(i){ const willSelect=!selset.has(i); selToggle(i); const ch=childIdxsOf(i);
   ch.forEach(j=>{ if(willSelect) selset.add(j); else selset.delete(j); });
