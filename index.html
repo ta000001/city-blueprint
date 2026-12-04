@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.05';
+const APP_VERSION='2.06';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -782,6 +782,7 @@ function applyNest(srcI,tgtI){ if(!validNestDrop(srcI,tgtI)){ status('そこへ�
 function applyUnnest(srcI){ const s=plan.entries[srcI]; if(!s||!s.group) return; snapshot(); delete s.group; enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト解除: '+idOf(s)); }
 function wireNestDrag(root){ if(!root) return; let overEl=null;
   const clearOver=()=>{ if(overEl){ overEl.classList.remove('drop-ok','drop-bad'); overEl=null; } };
+  root.onclick=(ev)=>{ if(ev.target.closest('.nrow')) return; if(sel>=0||selset.size>0){ selOne(-1); renderEntries(); renderEditor(); render(); status('選択を解除'); } }; // ツリーの余白クリックで選択解除
   root.querySelectorAll('.nrow').forEach(row=>{ // つまみ廃止＝行全体がドラッグ対象。動かさなければタップ（選択＋開閉）、動かせば親変更
     row.onpointerdown=(ev)=>{ if(ev.button!=null&&ev.button!==0) return; ev.preventDefault(); const srcI=+row.dataset.i, sx=ev.clientX, sy=ev.clientY; let moved=false, lx=sx, ly=sy; row.classList.add('dragging'); try{row.setPointerCapture(ev.pointerId);}catch(_){}
       const highlight=(x,y)=>{ const el=document.elementFromPoint(x,y); const tgt=el&&el.closest?el.closest('.nrow'):null; const inRoot=el&&el.closest?!!el.closest('#nroot'):false;
