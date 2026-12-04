@@ -289,7 +289,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
       <textarea id="landjson" readonly spellcheck="false" style="margin-top:0"></textarea>
     </div>
     <div class="panel p-nest">
-      <div class="ph"><h2>ツリー <span class="qbtn" id="nest-help" role="button" tabindex="0" title="ツリーの説明">?</span></h2><span class="htools"><button id="nt-expand" title="すべて展開">Expand all</button><button id="nt-collapse" title="すべて折りたたむ">Collapse all</button></span></div>
+      <div class="ph"><h2>ツリー <span class="qbtn" id="nest-help" role="button" tabindex="0" title="ツリーの説明">?</span></h2><span class="htools"><button id="nt-multi" title="複数選択モード（行タップで選択の追加/解除）">複数選択</button><button id="nt-expand" title="すべて展開">Expand all</button><button id="nt-collapse" title="すべて折りたたむ">Collapse all</button></span></div>
       <div id="nesttree"></div>
     </div>
   </div>
@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.01';
+const APP_VERSION='2.02';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -412,7 +412,7 @@ function flashBtn(el){ if(!el||!el.classList) return; el.classList.remove('flash
 /* ---------- data (mod から一方向 sync した正典を読む) ---------- */
 let SCHEMA=null, PRESETS=null, DICT=[], SCHEMA_VER=null, PRESETS_VER=null, DICT_VER=null, BLOCKS_ALL={}, DICT_BY_BLOCK={};
 // 各種設定（端末に保存・デフォルトにリセット可）。散布の試行上限の式の係数など
-const CFG_DEF={ scCand:30, scTries:12, showCoords:true, showLabels:true, showH:false, showSize:false, showHeat:true, terrSlider:true, slopeMax:256, slopeDef:24, smoothMax:60, smoothDef:4 }; let SETTINGS={...CFG_DEF}; const CFG_KEY='city-blueprint:settings';
+const CFG_DEF={ scCand:30, scTries:12, showCoords:false, showLabels:false, showH:false, showSize:false, showHeat:true, terrSlider:true, slopeMax:256, slopeDef:24, smoothMax:60, smoothDef:4 }; let SETTINGS={...CFG_DEF}; const CFG_KEY='city-blueprint:settings';
 function loadSettings(){ try{ const s=JSON.parse(localStorage.getItem(CFG_KEY)); if(s&&typeof s==='object') SETTINGS=Object.assign({...CFG_DEF}, s); }catch(_){} }
 function saveSettings(){ try{ localStorage.setItem(CFG_KEY, JSON.stringify(SETTINGS)); }catch(_){} }
 async function loadData(){
@@ -766,9 +766,10 @@ function renderNestTree(){ const box=$('#nesttree'); if(!box) return;
   const nt=box.querySelector('.ntree'); if(nt) nt.scrollTop=keepScroll; // スクロール位置を復元
   wireNestDrag(box.querySelector('#nroot')); }
 function nestToggle(id){ if(!id) return; if(nestOpen(id)){ nestManual.delete(id); nestAuto.delete(id); } else nestManual.add(id); } // タップ/▸で自分の子を開閉（開く＝手動＝保持）
-function nestTapRow(i){ const e=plan.entries[i]; if(!e) return; // ツリー行タップ＝選択＋（親なら）自分の子を開閉
-  const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id);
-  selParentChildren(i); cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); }
+function nestTapRow(i){ const e=plan.entries[i]; if(!e) return; // ツリー行タップ
+  if(multiMode){ selToggleParentChildren(i); } // 複数選択モード：選択の追加/解除（開閉はしない）
+  else { const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id); selParentChildren(i); } // 通常：単一選択＋（親なら）開閉
+  cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); }
 function validNestDrop(srcI,tgtI){ const s=plan.entries[srcI], t=plan.entries[tgtI]; if(!s||!t||srcI===tgtI) return false;
   if(!Area.is(t)||!t.id) return false;                 // 親候補は area 系のみ
   if(descendantIds(s).has(t.id)) return false;          // 自身/子孫＝循環
@@ -2009,7 +2010,7 @@ function setTab(m){ MODE=m; document.body.classList.toggle('mode-land', m==='lan
     if(sel>=0 && !(plan.entries[sel] && isGroupParent(plan.entries[sel]))) selOne(-1); // land は area のみ編集：area 以外を選択したままタブ移動したら解除
     else if(sel>=0) selOne(sel); // area 選択は単一に正規化（子を selset に含めない＝複数選択化を防ぐ）
     renderLandCtrl(); renderLandJson(); if(!plan.footprint) status('地形には plan の footprint が必要です：配置タブで設定してください', 6000); else status('地形: area を追加/選択→layer と高さh を設定→「生成」で勾配を作成', 6000); }
-  else if(m==='nest'){ nestManual.clear(); nestAuto=new Set(); nestSelKey=''; renderNestTree(); status('ツリー：行をタップで選択＋開閉／ドラッグで親 area へ移動（ルート余白で解除）・右上で一括開閉', 6000); } // 開くたび既定=折りたたみ（選択中の枝だけ自動展開）
+  else if(m==='nest'){ nestManual.clear(); nestAuto=new Set(); nestSelKey=''; rangeMode=false; rangeBand=null; updateMultiBtn(); renderNestTree(); status('ツリー：行をタップで選択＋開閉／ドラッグで親 area へ移動（ルート余白で解除）・右上で複数選択/一括開閉', 6000); } // 開くたび既定=折りたたみ（選択中の枝だけ自動展開）
   renderEntries(); renderEditor(); render(); } // タブ切替でエントリ一覧の絞り込み(land=areaのみ)とパラメータ欄も更新
 // --- 描画（render() から MODE==='land' のとき呼ぶ。grid/原点は描画済み） ---
 function renderLand(){ const g=landSyncGrid();
@@ -2265,6 +2266,7 @@ function boot(){
   if($('#nesthelp')) $('#nesthelp').onclick=e=>{if(e.target.id==='nesthelp')$('#nesthelp').classList.remove('on');};
   if($('#nt-expand')) $('#nt-expand').onclick=()=>{ plan.entries.forEach((e,i)=>{ if(Area.is(e)&&e.id&&childIdxsOf(i).length) nestManual.add(e.id); }); renderNestTree(); }; // すべて展開
   if($('#nt-collapse')) $('#nt-collapse').onclick=()=>{ nestManual.clear(); nestAuto=new Set(); nestSelKey=nestSelKeyNow(); renderNestTree(); }; // すべて折りたたむ（現選択では再展開しない＝次の選択変更まで畳んだまま）
+  if($('#nt-multi')) $('#nt-multi').onclick=()=>{ multiMode=!multiMode; rangeMode=false; rangeBand=null; if(!multiMode&&selset.size>1&&sel>=0) selOne(sel); updateMultiBtn(); renderEntries(); renderEditor(); render(); }; // ツリーの複数選択 ON/OFF（canvas の #multi と共有）
   wireSteppers(document);
   if($('#lf-add-rect')) $('#lf-add-rect').onclick=()=>landAddArea('RECT');
   if($('#lf-add-circle')) $('#lf-add-circle').onclick=()=>landAddArea('CIRCLE');
@@ -2385,10 +2387,12 @@ function boot(){
   landLoad().then(()=>{ if(MODE==='land'){ renderLandCtrl(); render(); } }); // 地形は idb（バイナリ）から読込（大きいため localStorage 不使用）
   updateMultiBtn(); updateLabelBtn(); snapshot(); // 初期状態を履歴に（id採番後）
 }
-function updateMultiBtn(){ const b=$('#multi'); if(b){ b.classList.toggle('pri',multiMode||rangeMode); b.textContent=rangeMode?'範囲選択:ドラッグ':(multiMode?'複数:ON':'複数選択'); } }
+function updateMultiBtn(){ const b=$('#multi'); if(b){ b.classList.toggle('pri',multiMode||rangeMode); b.textContent=rangeMode?'範囲選択:ドラッグ':(multiMode?'複数:ON':'複数選択'); }
+  const nb=$('#nt-multi'); if(nb){ nb.classList.toggle('pri',multiMode); nb.textContent=multiMode?'複数:ON':'複数選択'; } } // ツリー側の複数選択ボタンも同期
 function updateLabelBtn(){ const b=$('#pv-labels'); if(b) b.classList.toggle('pri', !!SETTINGS.showLabels); const c=$('#pv-coords'); if(c) c.classList.toggle('pri', !!SETTINGS.showCoords); const h=$('#pv-h'); if(h) h.classList.toggle('pri', !!SETTINGS.showH); const sz=$('#pv-size'); if(sz) sz.classList.toggle('pri', !!SETTINGS.showSize); const ht=$('#pv-heat'); if(ht) ht.classList.toggle('pri', !!SETTINGS.showHeat); } // 表示中は primary 表示（エントリ/座標/h/ヒートマップ）
 function fillVer(){ $('#vbody').innerHTML=['app '+APP_VERSION,'schema '+(SCHEMA_VER??'?'),'presets '+(PRESETS_VER??'?'),'dict '+(DICT_VER??'?')].map(s=>'<div class="vrow">'+s+'</div>').join(''); }
 
+loadSettings(); // ★boot() 内の updateLabelBtn より前に設定を復元＝ボタンの活性表示を実状態に一致させる
 boot();
 loadData().then(()=>{ $('#addtype').innerHTML=allTypes().map(t=>'<option>'+t+'</option>').join(''); normalizeAll(); fillVer(); renderEntries(); renderEditor(); renderJson(); requestAnimationFrame(()=>{ if(!restoreCam()) fitCam(); }); status('schema/presets 読込 OK'); })
   .catch(err=>{ console.error(err); status('schema.json/presets.json を読めません（sync-from-mod を実行）'); });
@@ -2397,7 +2401,6 @@ if(FS_OK) idbGet('dir_structure').then(h=>{ if(h) SDIR=h; }).catch(()=>{}); // s
 if(FS_OK) idbGet('dir_presets').then(async h=>{ if(h){ PDIR=h; await loadPresetFile(); if(sel>=0) renderTParams(); } }).catch(()=>{}); // preset同期フォルダ
 if(FS_OK) idbGet('dir_land').then(h=>{ if(h) LDIR=h; }).catch(()=>{}); // plan_land（地形）の保存/読込フォルダ
 loadUserPresets(); // 端末(localStorage)からユーザープリセットを復元
-loadSettings(); // 各種設定を復元
 if('serviceWorker' in navigator){
   // 新しいSWが制御を奪ったら1度だけ自動リロード（更新を確実に反映。iOSのウォーム復帰対策）
   let swReloaded=false;
