@@ -1,4 +1,4 @@
-const CACHE = 'city-blueprint-v2.04';
+const CACHE = 'city-blueprint-v2.05';
 const ASSETS = [
   './',
   './index.html',

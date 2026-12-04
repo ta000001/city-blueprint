@@ -289,7 +289,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
       <textarea id="landjson" readonly spellcheck="false" style="margin-top:0"></textarea>
     </div>
     <div class="panel p-nest">
-      <div class="ph"><h2>ツリー <span class="qbtn" id="nest-help" role="button" tabindex="0" title="ツリーの説明">?</span></h2><span class="htools"><button id="nt-multi" title="複数選択モード（行タップで選択の追加/解除）">複数選択</button><button id="nt-expand" title="すべて展開">Expand all</button><button id="nt-collapse" title="すべて折りたたむ">Collapse all</button></span></div>
+      <div class="ph"><h2>ツリー <span class="qbtn" id="nest-help" role="button" tabindex="0" title="ツリーの説明">?</span></h2><span class="htools"><button id="nt-multi" title="複数選択モード（行タップで追加/解除・Ctrl/⌘+クリックでも）">複数選択</button><button id="nt-expand" title="すべて展開">Expand all</button><button id="nt-collapse" title="すべて折りたたむ">Collapse all</button></span></div>
       <div id="nesttree"></div>
     </div>
   </div>
@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.04';
+const APP_VERSION='2.05';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -766,8 +766,8 @@ function renderNestTree(){ const box=$('#nesttree'); if(!box) return;
   const nt=box.querySelector('.ntree'); if(nt) nt.scrollTop=keepScroll; // スクロール位置を復元
   wireNestDrag(box.querySelector('#nroot')); }
 function nestToggle(id){ if(!id) return; if(nestOpen(id)){ nestManual.delete(id); nestAuto.delete(id); } else nestManual.add(id); } // タップ/▸で自分の子を開閉（開く＝手動＝保持）
-function nestTapRow(i){ const e=plan.entries[i]; if(!e) return; // ツリー行タップ
-  if(multiMode){ selToggleParentChildren(i); } // 複数選択モード：選択の追加/解除（開閉はしない）
+function nestTapRow(i, additive){ const e=plan.entries[i]; if(!e) return; // ツリー行タップ（additive=Ctrl/⌘ 押下）
+  if(multiMode||additive){ selToggleParentChildren(i); } // 複数選択モード or Ctrl/⌘：選択の追加/解除（開閉はしない）
   else { const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id); // 親なら開閉
     selOne(i); kids.forEach(j=>selset.add(j)); } // 単一選択＝親+子を強調。※selParentChildren は使わない（multiMode を暗黙 ON にして次のタップが開閉されず別エリアが展開される不具合の原因）
   cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); }
@@ -797,7 +797,7 @@ function wireNestDrag(root){ if(!root) return; let overEl=null;
       const move=(e2)=>{ lx=e2.clientX; ly=e2.clientY; if(!moved && Math.hypot(lx-sx,ly-sy)<5) return; moved=true; // 微小移動はタップ扱い
         highlight(lx,ly); autoScroll(); };
       const up=(e2)=>{ document.removeEventListener('pointermove',move); document.removeEventListener('pointerup',up); stopAuto(); row.classList.remove('dragging'); root.classList.remove('root-ok'); clearOver();
-        if(!moved){ nestTapRow(srcI); return; } // 動かさなければタップ＝選択＋（親なら）開閉
+        if(!moved){ nestTapRow(srcI, e2.ctrlKey||e2.metaKey); return; } // 動かさなければタップ＝選択＋（親なら）開閉（Ctrl/⌘ で複数選択）
         const el=document.elementFromPoint(e2.clientX,e2.clientY); const tgt=el&&el.closest?el.closest('.nrow'):null; const inRoot=el&&el.closest?!!el.closest('#nroot'):false;
         if(tgt&&tgt!==row) applyNest(srcI, +tgt.dataset.i); else if(inRoot&&!tgt) applyUnnest(srcI); }; // ルート余白(行以外)へのドロップで解除
       document.addEventListener('pointermove',move); document.addEventListener('pointerup',up); }; }); }
