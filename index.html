@@ -212,7 +212,7 @@ body.mode-land .cvwrap .landlegend{display:flex;position:absolute;top:8px;right:
 .p-nest{display:none}
 body.mode-nest .p-nest{display:block}
 body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{display:none}
-.ntree{display:flex;flex-direction:column;gap:3px;max-height:72vh;overflow:auto;padding:4px;min-height:40px;border:1px dashed transparent;border-radius:8px}
+.ntree{display:flex;flex-direction:column;gap:3px;max-height:72vh;overflow:auto;padding:4px;min-height:48vh;border:1px dashed transparent;border-radius:8px}
 .ntree.root-ok{border-color:var(--brass)}
 .nrow{display:flex;align-items:center;gap:6px;padding:7px 8px;background:var(--panel2);border:1px solid var(--rule);border-radius:7px;cursor:grab;font-size:12px;user-select:none;touch-action:none}
 .nrow.dragging{cursor:grabbing}
@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.08';
+const APP_VERSION='2.09';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
