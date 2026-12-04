@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.02';
+const APP_VERSION='2.03';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -768,7 +768,8 @@ function renderNestTree(){ const box=$('#nesttree'); if(!box) return;
 function nestToggle(id){ if(!id) return; if(nestOpen(id)){ nestManual.delete(id); nestAuto.delete(id); } else nestManual.add(id); } // タップ/▸で自分の子を開閉（開く＝手動＝保持）
 function nestTapRow(i){ const e=plan.entries[i]; if(!e) return; // ツリー行タップ
   if(multiMode){ selToggleParentChildren(i); } // 複数選択モード：選択の追加/解除（開閉はしない）
-  else { const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id); selParentChildren(i); } // 通常：単一選択＋（親なら）開閉
+  else { const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id); // 親なら開閉
+    selOne(i); kids.forEach(j=>selset.add(j)); } // 単一選択＝親+子を強調。※selParentChildren は使わない（multiMode を暗黙 ON にして次のタップが開閉されず別エリアが展開される不具合の原因）
   cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); }
 function validNestDrop(srcI,tgtI){ const s=plan.entries[srcI], t=plan.entries[tgtI]; if(!s||!t||srcI===tgtI) return false;
   if(!Area.is(t)||!t.id) return false;                 // 親候補は area 系のみ
