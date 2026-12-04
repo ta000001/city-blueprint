@@ -240,7 +240,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div>
 
 <div class="tabbar">
-  <button id="tab-plan" class="on" title="建物/エリアの配置">plan</button>
+  <button id="tab-plan" class="on" title="建築物/エリアの配置">plan</button>
   <button id="tab-land" title="地形(landform)の編集">land</button>
   <button id="tab-nest" title="エリアのネスト構造を確認・変更">tree</button>
 </div>
@@ -314,7 +314,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 <div class="modal" id="pvhelp"><div class="m"><h3>配置プレビューの見方</h3><div class="hbody">
 <p><b>座標</b>：上＝d＋ ／ 下＝d− ／ 右＝w＋ ／ 左＝w− ／ <b>原点＝左下</b>（d0,w0）。h＝高さ（上下、プレビューは上から見た図）。</p>
 <p><b>図の記号</b>：<b>footprint＝本体</b>（塗りの四角）／<b>破線＝margin</b>（確保領域）／<b>塗り＝ground</b>（地面）。</p>
-<p><b>type ラベル</b>：文字の天（上）が建物の <b>front</b> 方向。outward などで回転して表示されます。</p>
+<p><b>type ラベル</b>：文字の天（上）が建築物の <b>front</b> 方向。outward などで回転して表示されます。</p>
 <p><b>表示切替</b>（右上）：<b>エントリ名表示</b>＝名前ラベル（id・▦area・plan footprint）／<b>座標表示</b>＝各点の座標(d,h,w)／<b>h表示</b>＝各エントリの中心に h 座標／<b>サイズ表示</b>＝各エントリの大きさ（d/h/w。area は d/w）。これらは <b>plan footprint にも適用</b>されます（名前・座標・h・サイズ）。それぞれ ON/OFF でき、点灯中が表示状態です。</p>
 <p class="muted">操作：ドラッグで移動／角をドラッグでサイズ変更（fix した軸は不可）／2本指ピンチでズーム／↻で回転。</p>
 <p><b>キー操作</b></p>
@@ -382,14 +382,14 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 <div class="modal" id="areahelp"><div class="m"><h3>area（基底 / childplan / randomarea）</h3><div class="hbody">
 <p><b>area</b> は子エントリを束ねる枠です（meta 扱い・mod は無視）。region（RECT＝depth/width ／ CIRCLE＝diameter）を持ち、プレビューで <b>角・縁ドラッグ</b>または数値で大きさを変えられます。親を選ぶと子も一緒に選択・移動・削除されます。<b>childplan / randomarea は area の派生</b>です。</p>
 <p><b>area（基底）</b>：ランダム機能を持たないグループ用の枠です。追加メニューから直接作って空のエリアを置き、各エントリの <b>group</b> でこの area 配下へまとめます。<b>area/childplan はパラメータ欄の group で他の area 配下へネストできます（land タブでも可）</b>。地形では <b>親の layer＜子の layer</b> を保つため、ネストや layer 変更で条件を満たさなくなると<b>子の layer を自動で引き上げます</b>（メッセージ表示・禁止はしません）。randomarea 配下へのネストはできません（再抽選で消えるため）。</p>
-<p><b>高さ（h）の一括調整</b>：area 選択中に 2 通りあります。<br>① 基本情報の <b>relPos の h</b> ＝<b>差分シフト</b>：子（ネスト含む）を相対関係を保ったまま同じ差分だけ上下。<br>② relPos 右の <b>「子構造物の高さをここに合わせる」</b>ボタン：<b>直下の子構造物</b>（building＝structure/builder。<b>子エリア・孫は含まない</b>）の h を area の h に揃える（直下の建物を平らにそろえたい時）。<br>d/w は横方向なのでプレビュー上のドラッグで area ごと移動できます。</p>
+<p><b>高さ（h）の一括調整</b>：area 選択中に 2 通りあります。<br>① 基本情報の <b>relPos の h</b> ＝<b>差分シフト</b>：子（ネスト含む）を相対関係を保ったまま同じ差分だけ上下。<br>② relPos 右の <b>「子建築物の高さをここに合わせる」</b>ボタン：<b>直下の子建築物</b>（building＝structure/builder。<b>子エリア・孫は含まない</b>）の h を area の h に揃える（直下の建築物を平らにそろえたい時）。<br>d/w は横方向なのでプレビュー上のドラッグで area ごと移動できます。</p>
 <p><b>childplan</b>：plan 参照を「子を展開」して生まれる area の派生です。元 plan を覚えており、<b>planに戻す</b>で復元できます。</p>
 <p><b>randomarea</b>：region 内に builder を<b>ランダム配置</b>する area の派生です（抽選）。countMin〜countMax（0＝詰める）・facing・gap などランダム項目を持ちます。<b>他の area 配下に子としてネスト可</b>（移動/削除は一緒・再抽選は自分の散布子だけを作り直すので親側に影響しません）。ただし randomarea 自身を<b>親にはできません</b>（配下は再抽選で入れ替わるため）。</p>
 <p><b>planに戻す</b>（childplan のみ）：childplan を元の <b>plan 参照</b>（展開前のマーカー）へ戻します。region は footprint に変換して引き継ぎ、<b>配下の子エントリ（孫含む）はすべて削除</b>します（Undo 可）。「子を展開」の逆操作です。</p>
 </div></div></div>
 
 <script>
-const APP_VERSION='2.11';
+const APP_VERSION='2.12';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -657,9 +657,9 @@ function groupDescendants(startIdxs){ const rm=new Set(startIdxs); let changed=t
     plan.entries.forEach((e,i)=>{ if(rm.has(i)&&isGroupParent(e)&&e.id) pids.add(e.id); });
     plan.entries.forEach((e,i)=>{ if(!rm.has(i)&&e.group&&pids.has(e.group)){ rm.add(i); changed=true; } }); }
   return rm; }
-// 直下の子のうち「構造物(building)」の index＝非area かつ plan でないもの（plan=area扱い／孫は含まない・直下のみ）
+// 直下の子のうち「建築物(building)」の index＝非area かつ plan でないもの（plan=area扱い／孫は含まない・直下のみ）
 function areaChildBuildings(i){ const e=plan.entries[i]; if(!e) return []; return childIdxsOf(i).filter(j=>{ const c=plan.entries[j]; return c && !(Area.is(c)||c.type==='plan'); }); }
-// ボタン活性＝直下の子構造物に area の h と違う h が1つでもあるか（無ければ非活性）
+// ボタン活性＝直下の子建築物に area の h と違う h が1つでもあるか（無ければ非活性）
 function areaNeedUnify(e){ if(!isGroupParent(e)) return false; const i=plan.entries.indexOf(e); if(i<0) return false; const h=(e.relPos||{}).h||0; return areaChildBuildings(i).some(j=> (((plan.entries[j].relPos||{}).h||0)!==h)); }
 // 一括削除（親 randomarea/childplan は紐づく子孫も削除・ネスト連鎖）(⑬⑭)
 function deleteSelected(){ if(copyMode) return; const idxs=selset.size?[...selset]:(sel>=0?[sel]:[]); if(!idxs.length) return; // コピー/切り取り中は無効
@@ -824,7 +824,7 @@ function renderEditor(){
   const e=plan.entries[sel], rp=e.relPos||(e.relPos={d:0,h:0,w:0});
   // 行 descriptor（key, エディタHTML）。基本も1つの共通テンプレで生成（固定+結果値+fix無効）
   const rows=[
-    ['relPos', 'd<input type="number" id="e-d" value="'+(rp.d||0)+'">h<input type="number" id="e-h" value="'+(rp.h||0)+'">w<input type="number" id="e-w" value="'+(rp.w||0)+'">'+(Area.is(e)?('<button type="button" id="area-uh"'+(areaNeedUnify(e)?'':' disabled')+' title="直下の子構造物(building＝structure/builder。子エリア・孫は含まない)の h をこの area の h に揃える">子構造物の高さをここに合わせる</button>'):'')],
+    ['relPos', 'd<input type="number" id="e-d" value="'+(rp.d||0)+'">h<input type="number" id="e-h" value="'+(rp.h||0)+'">w<input type="number" id="e-w" value="'+(rp.w||0)+'">'+(Area.is(e)?('<button type="button" id="area-uh"'+(areaNeedUnify(e)?'':' disabled')+' title="直下の子建築物(building＝structure/builder。子エリア・孫は含まない)の h をこの area の h に揃える">子建築物の高さをここに合わせる</button>'):'')],
     ['relDir', '<select id="e-dir">'+['FRONT','RIGHT','BACK','LEFT'].map(d=>'<option'+(e.relDir===d?' selected':'')+'>'+d+'</option>').join('')+'</select>']
   ];
   if(!Area.is(e)) rows.push(['group', groupSelectHtml(e)]); // group 行は非area のみ（area は専用エディタで nestable に応じ表示）
@@ -846,7 +846,7 @@ function renderEditor(){
     if(isGroupParent(e)&&MODE!=='land'){ const dh=nh-(rp.h||0); if(dh) groupDescendants([sel]).forEach(j=>{ if(j===sel) return; const r=plan.entries[j].relPos||(plan.entries[j].relPos={d:0,h:0,w:0}); r.h=(r.h||0)+dh; }); } // area は h を変えると配下の子も同差分だけ上下＝area単位の高さ調整（land は area 自身=地形高さのみ変更・子に波及させない）
     rp.h=nh; upd('relPos'); const ub=$('#area-uh'); if(ub) ub.disabled=!areaNeedUnify(e); render(); };
   $('#e-w').oninput=ev=>{rp.w=+ev.target.value||0; upd('relPos');};
-  if($('#area-uh')) $('#area-uh').onclick=()=>{ snapshot(); const h=rp.h||0; let n=0; areaChildBuildings(sel).forEach(j=>{ const r=plan.entries[j].relPos||(plan.entries[j].relPos={d:0,h:0,w:0}); r.h=h; n++; }); persist(); renderEntries(); renderEditor(); render(); status('直下の子構造物 '+n+'件の h を '+h+' に合わせました'); }; // 直下の子構造物(building)のみ h を area の h に揃える（孫・子エリアは対象外）
+  if($('#area-uh')) $('#area-uh').onclick=()=>{ snapshot(); const h=rp.h||0; let n=0; areaChildBuildings(sel).forEach(j=>{ const r=plan.entries[j].relPos||(plan.entries[j].relPos={d:0,h:0,w:0}); r.h=h; n++; }); persist(); renderEntries(); renderEditor(); render(); status('直下の子建築物 '+n+'件の h を '+h+' に合わせました'); }; // 直下の子建築物(building)のみ h を area の h に揃える（孫・子エリアは対象外）
   $('#e-dir').onchange=ev=>{e.relDir=ev.target.value; upd('relDir');};
   if($('#e-mmode')) $('#e-mmode').onchange=ev=>{ const v=ev.target.value; if(v==='none') delete e.margin; else if(v==='scalar') e.margin=(typeof e.margin==='number'?e.margin:0); else e.margin={front:0,back:0,left:0,right:0}; persist(); renderEditor(); };
   if($('#e-margin')) $('#e-margin').oninput=ev=>{ e.margin=Math.max(0,Math.round(+ev.target.value||0)); refreshBasic(e,'margin'); persist(); };
@@ -1544,7 +1544,7 @@ function outwardDir(b, others, reg){
   const open=cand.filter(c=>!c.blocked && c.dist>=0), pool=open.length?open:cand;
   pool.sort((a,c)=>a.dist-c.dist); return pool[0].rel;
 }
-// 境界密着スコア（mcpipy c003 派生）：最も近い壁2つに密着＝小さいほど良い。大きい建物を優先(-面積)
+// 境界密着スコア（mcpipy c003 派生）：最も近い壁2つに密着＝小さいほど良い。大きい建築物を優先(-面積)
 function boundaryScore(b, reg){
   if(reg.shape==='RECT'){
     const a=[reg.d1-b.d1, b.d0-reg.d0, reg.w1-b.w1, b.w0-reg.w0].map(x=>Math.max(0,x)).sort((x,y)=>x-y);
