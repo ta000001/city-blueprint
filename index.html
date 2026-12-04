@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.06';
+const APP_VERSION='2.07';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -607,7 +607,7 @@ const FP = {
 const shapeFromFp=FP.shape; // 後方互換の別名（新規は FP.shape を使う）
 // 親(randomarea)を選んだら複数選択モードONにして子も選択状態にする（primaryは親のまま）
 function selParentChildren(i){ selOne(i); const ch=childIdxsOf(i);
-  if(ch.length){ ch.forEach(j=>selset.add(j)); if(!multiMode && MODE!=='nest'){ multiMode=true; updateMultiBtn(); } } } // nest(ツリー)タブでは暗黙の複数ON をしない（複数選択は右上ボタンのみ）
+  if(ch.length){ ch.forEach(j=>selset.add(j)); if(!multiMode){ multiMode=true; updateMultiBtn(); } } } // 親選択で複数ON（プレビュー/エントリ一覧）。※ツリーのリストは selOne を使い本関数を呼ばない＝暗黙ONしない
 // 複数選択モード中のトグル：親を選択に加えたら子も追加、親を外したら子も外す
 function selToggleParentChildren(i){ const willSelect=!selset.has(i); selToggle(i); const ch=childIdxsOf(i);
   ch.forEach(j=>{ if(willSelect) selset.add(j); else selset.delete(j); });
@@ -736,6 +736,7 @@ function renderEntries(){
 const nestManual=new Set();   // ユーザーが明示的に開いた親 area の id（タップ/▸/Expand all）→保持
 let   nestAuto=new Set();      // 選択を見せるため自動展開した親の id（選択が変わると畳む・手動分は保持）
 let   nestSelKey='';           // 直近に自動展開した選択キー（選択が変わった時だけ再計算）
+let   nestSuppressSelfExpand=false; // true の間は「選択エリア自身の自動展開」を抑止（ツリーのタップ開閉を邪魔しない）
 function nestOpen(id){ return nestManual.has(id)||nestAuto.has(id); } // 実際に開いているか＝手動∪自動
 function nestNodeLabel(e){ const rp=e.relPos||{}, isA=Area.is(e), L=(isA&&e.params&&e.params.layer!=null)?(' · L'+(e.params.layer||0)):'';
   return '<span class="nt">'+idOf(e)+'</span> <span class="nm">'+e.type+' · d'+(rp.d||0)+' h'+(rp.h||0)+' w'+(rp.w||0)+L+'</span>'; }
@@ -748,7 +749,8 @@ function renderNestTree(){ const box=$('#nesttree'); if(!box) return;
   const selKey=nestSelKeyNow();
   if(selKey!==nestSelKey){ // 選択が変わった：前回の自動展開を畳み、新しい選択(primary=sel)の枝だけ自動展開（手動展開は保持）
     nestAuto=new Set(); const focus=(sel!=null&&sel>=0)?sel:([...selset][0]);
-    if(focus!=null&&focus>=0&&focus<plan.entries.length) nestAncestorIds(focus,byId).forEach(id=>{ if(!nestManual.has(id)) nestAuto.add(id); });
+    if(focus!=null&&focus>=0&&focus<plan.entries.length){ nestAncestorIds(focus,byId).forEach(id=>{ if(!nestManual.has(id)) nestAuto.add(id); });
+      const fe=plan.entries[focus]; if(!nestSuppressSelfExpand && fe&&Area.is(fe)&&fe.id&&childIdxsOf(focus).length && !nestManual.has(fe.id)) nestAuto.add(fe.id); } // プレビューで親エリア自身を選んだら、その子も見えるよう自身も展開（ツリーのタップ開閉時は抑止）
     nestSelKey=selKey;
   }
   const isRoot=(e)=>{ const g=e.group; return !g || byId[g]===undefined || !Area.is(plan.entries[byId[g]]); }; // group 未設定／親不明／親が area でない＝ルート
@@ -770,7 +772,7 @@ function nestTapRow(i, additive){ const e=plan.entries[i]; if(!e) return; // ツ
   if(multiMode||additive){ selToggleParentChildren(i); } // 複数選択モード or Ctrl/⌘：選択の追加/解除（開閉はしない）
   else { const kids=childIdxsOf(i); if(Area.is(e)&&kids.length>0&&e.id) nestToggle(e.id); // 親なら開閉
     selOne(i); kids.forEach(j=>selset.add(j)); } // 単一選択＝親+子を強調。※selParentChildren は使わない（multiMode を暗黙 ON にして次のタップが開閉されず別エリアが展開される不具合の原因）
-  cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; renderEntries(); renderEditor(); render(); }
+  cursor={d:(e.relPos&&e.relPos.d)||0,w:(e.relPos&&e.relPos.w)||0}; nestSuppressSelfExpand=true; renderEntries(); renderEditor(); render(); nestSuppressSelfExpand=false; } // タップ時は nestToggle が開閉を担うので自己展開を抑止
 function validNestDrop(srcI,tgtI){ const s=plan.entries[srcI], t=plan.entries[tgtI]; if(!s||!t||srcI===tgtI) return false;
   if(!Area.is(t)||!t.id) return false;                 // 親候補は area 系のみ
   if(descendantIds(s).has(t.id)) return false;          // 自身/子孫＝循環
