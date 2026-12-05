@@ -394,7 +394,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.16';
+const APP_VERSION='2.17';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -749,8 +749,8 @@ const nestOpenIds=new Set();   // 開いている親 area の id（▸/タップ
 let   nestSelKey='';           // 直近に処理した選択キー（選択が変わった時だけ枝を開く）
 let   nestSuppressSelfExpand=false; // true の間は「選択エリア自身の自動展開」を抑止（ツリーのタップ開閉を邪魔しない）
 function nestOpen(id){ return nestOpenIds.has(id); }
-function nestNodeLabel(e){ const rp=e.relPos||{}, isA=Area.is(e), L=(isA&&e.params&&e.params.layer!=null)?(' · L'+(e.params.layer||0)):'';
-  return '<span class="nt">'+idOf(e)+'</span> <span class="nm">'+e.type+' · d'+(rp.d||0)+' h'+(rp.h||0)+' w'+(rp.w||0)+L+'</span>'; }
+function nestNodeLabel(e){ const isA=Area.is(e), L=(isA&&e.params&&e.params.layer!=null)?(' · L'+(e.params.layer||0)):'';
+  return '<span class="nt">'+idOf(e)+'</span> <span class="nm">'+e.type+L+'</span>'; }
 function nestAncestorIds(i,byId){ const out=[]; let e=plan.entries[i],guard=0; // i の祖先 area の id を根方向に集める
   while(e&&e.group&&byId[e.group]!==undefined&&guard++<200){ const p=plan.entries[byId[e.group]]; if(!p||!Area.is(p)) break; if(p.id) out.push(p.id); e=p; } return out; }
 function nestSelKeyNow(){ const a=[...selset]; if(sel!=null&&sel>=0) a.push(sel); return a.sort((x,y)=>x-y).join(','); } // 現在の選択キー（選択変化の検出用）
