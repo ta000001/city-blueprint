@@ -389,7 +389,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.12';
+const APP_VERSION='2.13';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -422,7 +422,7 @@ async function loadData(){
   try{ const b=await fetch('./blocks_all.json?v='+APP_VERSION,{cache:'no-cache'}); const j=await b.json(); (j.blocks||[]).forEach(x=>{ if(x&&x.block) BLOCKS_ALL[x.block]=x; }); }catch(_){} // 和名(ja)・ブロック一覧
   DICT_BY_BLOCK={}; DICT.forEach(e=>{ if(e.block) DICT_BY_BLOCK[e.block]={form:e.form, mat:e.mat}; }); // block→form/mat 逆引き（ピッカーのグループ化/選択解決）
 }
-const builderTypes=()=>Object.keys(SCHEMA.builders);
+const builderTypes=()=>Object.keys(SCHEMA.builders).filter(t=>t!=='area'); // area は schema builder だが「建築物を作る builder」ではない（ground 用）ので一覧から除外
 const allTypes=()=>['plan','structure','area','randomarea',...builderTypes()];
 const DEF_KEY='DEFAULTS'; // presets.json のベースライン(既定値)キー＝mod の BuilderSchema.defaults と同契約
 const defaultsOf=t=>((PRESETS.presets[t]&&PRESETS.presets[t][DEF_KEY])||{});
@@ -480,18 +480,19 @@ function nextId(type){ const re=new RegExp('^'+type.replace(/[.*+?^${}()|[\]\\]/
 // 未付与エントリに id を採番し、旧randomarea(params.id)→新id へ group 参照を移行（params.id は廃止）
 function ensureIds(){ const raMap={};
   plan.entries.forEach(e=>{ if(!e||!e.type) return;
-    if(!e.id){ const nid=nextId(e.type); if(e.type==='randomarea'){ const old=e.params&&e.params.id; if(old) raMap[old]=nid; } e.id=nid; }
-    if(e.type==='randomarea'&&e.params&&e.params.id!=null){ if(e.params.id!==e.id) raMap[e.params.id]=e.id; delete e.params.id; } });
+    if(!e.id){ const nid=nextId(idPrefix(e)); if(Area.hasRandom(e)){ const old=e.params&&e.params.id; if(old) raMap[old]=nid; } e.id=nid; }
+    if(Area.hasRandom(e)&&e.params&&e.params.id!=null){ if(e.params.id!==e.id) raMap[e.params.id]=e.id; delete e.params.id; } });
   if(Object.keys(raMap).length) plan.entries.forEach(e=>{ if(e&&e.group&&raMap[e.group]) e.group=raMap[e.group]; }); }
-// ===== area（グループ親＝meta）の単一ソース・オブジェクト =====
-//  childplan = area の基本。randomarea = area + ランダム機能（random:true）だけを上乗せ。
+// ===== area（グループ親）の単一ソース・オブジェクト =====
+//  全 area は type:"area"。能力の差分は opt フラグだけ：opt 無し=基底／opt:"rand"=ランダム派生／opt:"expandedplan"=plan展開派生。
 //  area 固有の振る舞い（判定/能力/region フィールド/既定値/エディタ）は全てここに集約し、
-//  個別関数からは Area.is(e) / Area.hasRandom(e) で1本呼びする（type ごとに別コードを書かない）。
+//  個別関数からは Area.is(e) / Area.hasRandom(e) / Area.isExpanded(e) で1本呼びする（type/opt ごとに別コードを散らさない）。
 const Area = {
-  types: { area:{ random:false, nestable:true }, childplan:{ random:false, nestable:true }, randomarea:{ random:true, nestable:true } },   // area=基底（手作りグループ）／childplan=plan展開の派生／randomarea=ランダム派生（差分はここだけ：random=抽選/ランダム項目・nestable=他area配下へ子としてネスト可。※randomareaは「親」にはしない＝親候補から除外）
-  is(e){ return !!e && !!(e.type in Area.types); },
-  hasRandom(e){ return !!e && !!(Area.types[e.type]||{}).random; },
-  nestable(e){ return !!e && !!(Area.types[e.type]||{}).nestable; },
+  OPT_RAND:'rand', OPT_EXPANDED:'expandedplan',
+  is(e){ return !!e && e.type==='area'; },
+  hasRandom(e){ return !!e && e.opt===Area.OPT_RAND; },
+  isExpanded(e){ return !!e && e.opt===Area.OPT_EXPANDED; },
+  nestable(e){ return Area.is(e); },   // area は全て子としてネスト可（randomarea は「親」不可＝親候補側で除外）
   shape(e){ return regionShape(e); },                                  // world 図形は region（params 由来）に一本化
   regionFields(e){ const rand=Area.hasRandom(e), shp=((e.params||{}).shape)||'RECT'; // random=RECT/CIRCLE のみ／非random=RECT/CIRCLE/POLY
     const shapeKind=rand?'enum2':'enum3';
@@ -500,11 +501,13 @@ const Area = {
     return [['shape',shapeKind]].concat(geo).concat([['layer','int']]).concat(terr); }, // layer=地形の重ね順(0=地形に使わない・正=使う/大きいほど後がち)
   randomFields(){ return [['builder','enum'],['source','enum'],['countMin','int'],['countMax','int'],['facing','enum'],['gap','int'],['childMargin','int'],['seed','int']]; },
   fields(e){ return Area.hasRandom(e) ? Area.regionFields(e).concat(Area.randomFields()) : Area.regionFields(e); },
-  defaults(type){ const sd=(SETTINGS.slopeDef!=null?SETTINGS.slopeDef:24), sm=(SETTINGS.smoothDef!=null?SETTINGS.smoothDef:4); return (Area.types[type]||{}).random
+  defaults(opt){ const sd=(SETTINGS.slopeDef!=null?SETTINGS.slopeDef:24), sm=(SETTINGS.smoothDef!=null?SETTINGS.smoothDef:4); return (opt===Area.OPT_RAND)
       ? { shape:'RECT', depth:24, width:24, diameter:24, layer:0, slopeDist:sd, smooth:sm, builder:builderTypes()[0]||'house', source:DEF_KEY, countMin:0, countMax:0, facing:'outward', gap:0, childMargin:2, seed:Math.floor(Math.random()*1e9) }
       : { shape:'RECT', depth:1, width:1, layer:0, slopeDist:sd, smooth:sm }; },
 };
 const isGroupParent=Area.is;   // 後方互換の別名（＝Area.is）。area 判定は Area.is に一本化
+// 表示用 id 接頭辞：type は全 area 共通("area")なので、読みやすさのため opt 別に採番（randomarea*/childplan*/area*）。id は app 専用（mod は無視）。
+function idPrefix(e){ if(Area.is(e)) return Area.hasRandom(e)?'randomarea':(Area.isExpanded(e)?'childplan':'area'); return e&&e.type; }
 function childIdxsOf(i){ const e=plan.entries[i]; if(!isGroupParent(e)) return []; const id=e.id; if(!id) return []; const out=[]; plan.entries.forEach((x,j)=>{ if(x.group===id) out.push(j); }); return out; }
 // エントリの world 上の外接矩形（範囲選択の内包判定用）
 function entryBBox(e){
@@ -689,25 +692,28 @@ function updateTools(){ const en=(id,ok)=>{ const b=$('#'+id); if(b) b.disabled=
   document.querySelectorAll('.hundo').forEach(b=>b.disabled=!canU);
   document.querySelectorAll('.hredo').forEach(b=>b.disabled=!canR);
 }
-function newEntry(type){
-  const e={relPos:{d:0,h:0,w:0}, relDir:'FRONT', type};
+function newEntry(type){   // type は追加メニューのキー（'area'/'randomarea'/'plan'/'structure'/builder名）。area 系は内部 type:"area"＋opt に正規化。
+  const isRand=(type==='randomarea'), isArea=(type==='area'||isRand);
+  const e={relPos:{d:0,h:0,w:0}, relDir:'FRONT', type:isArea?'area':type};
   if(type==='plan') e.plan='child.json';
   else if(type==='structure') e.structure='structure.json';
-  else if(Area.is({type})) e.params=Area.defaults(type);   // area（randomarea/childplan）の既定 region は Area に一本化
+  else if(isArea){ if(isRand) e.opt=Area.OPT_RAND; e.params=Area.defaults(e.opt); }   // area の既定 region は Area に一本化（opt でランダム差分）
   else e.params={};
-  e.id=nextId(type);
+  e.id=nextId(idPrefix(e));
   return e;
 }
 // 他フィールドに依存して不要になったフィールドを削除（⑯・schema駆動で汎用）
 // params を「全(有効)フィールドの確定値」に整える：未設定は DEFAULTS 充填・非活性(shape不一致)サイズ場は削除
-function normalizeEntry(e){ if(!SCHEMA||!(e.type in SCHEMA.builders)) return; const t=e.type, fields=SCHEMA.builders[t].fields; e.params=e.params||{};
+function normalizeEntry(e){ if(!SCHEMA||!(e.type in SCHEMA.builders)||Area.is(e)) return; const t=e.type, fields=SCHEMA.builders[t].fields; e.params=e.params||{};
   const probe={}; for(const k of Object.keys(fields)) probe[k]=(e.params[k]!==undefined?e.params[k]:defaultsOf(t)[k]);
   const hid=hiddenSizeFields(t,probe);
   for(const k of Object.keys(fields)){ if(hid.has(k)){ delete e.params[k]; if(e.cond) delete e.cond[k]; } else if(e.params[k]===undefined){ e.params[k]=clone(defaultsOf(t)[k]); } }
   cleanupCond(e); }
 function normalizeAll(){ ensureIds(); if(!SCHEMA) return; plan.entries.forEach(normalizeEntry); }
-// 旧データ移行：top-level seed→cond.seed / cond の各条件に fix 既定(false) を付与
-function migEntry(e){ migRA(e); if(e&&e.seed!=null){ e.cond=e.cond||{}; e.cond.seed=e.seed; delete e.seed; } if(e&&e.cond){ for(const k of Object.keys(e.cond)){ if(k==='preset'||k==='seed') continue; const c=e.cond[k]; if(c&&typeof c==='object'&&('range' in c||Array.isArray(c.choice))&&c.fix===undefined) c.fix=false; } } return e; }
+// 旧 area 型（randomarea/childplan）→ 単一 type:"area"＋opt へ移行。migRA（旧 region 平坦化・旧 type 前提）の後に呼ぶこと。
+function migAreaType(e){ if(!e||!e.type) return; if(e.type==='randomarea'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_RAND; } else if(e.type==='childplan'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_EXPANDED; } }
+// 旧データ移行：region平坦化→type/opt統一→top-level seed→cond.seed / cond の各条件に fix 既定(false) を付与
+function migEntry(e){ migRA(e); migAreaType(e); if(e&&e.seed!=null){ e.cond=e.cond||{}; e.cond.seed=e.seed; delete e.seed; } if(e&&e.cond){ for(const k of Object.keys(e.cond)){ if(k==='preset'||k==='seed') continue; const c=e.cond[k]; if(c&&typeof c==='object'&&('range' in c||Array.isArray(c.choice))&&c.fix===undefined) c.fix=false; } } return e; }
 function persist(){ normalizeAll(); try{ localStorage.setItem('city-blueprint:plan', JSON.stringify(plan)); }catch(_){}
   snapshot(); renderJson(); render(); updateTools(); }
 
@@ -828,8 +834,8 @@ function renderEditor(){
     ['relDir', '<select id="e-dir">'+['FRONT','RIGHT','BACK','LEFT'].map(d=>'<option'+(e.relDir===d?' selected':'')+'>'+d+'</option>').join('')+'</select>']
   ];
   if(!Area.is(e)) rows.push(['group', groupSelectHtml(e)]); // group 行は非area のみ（area は専用エディタで nestable に応じ表示）
-  if((e.type in SCHEMA.builders)||e.type==='plan'||e.type==='structure'){
-    const isRect=(e.type in SCHEMA.builders)?((footprintFor(e)||{}).shape==='RECT'):((e.footprint&&e.footprint.shape)!=='CIRCLE'), mm=(e.margin==null)?'none':(typeof e.margin==='number'?'scalar':'sides');
+  if((e.type in SCHEMA.builders)||e.type==='plan'||e.type==='structure'){   // area も schema builder なので margin/ground 行が出る（area の footprint＝region）
+    const isRect=Area.is(e)?(((e.params||{}).shape)==='RECT'):((e.type in SCHEMA.builders)?((footprintFor(e)||{}).shape==='RECT'):((e.footprint&&e.footprint.shape)!=='CIRCLE')), mm=(e.margin==null)?'none':(typeof e.margin==='number'?'scalar':'sides'); // area: RECT=四辺可 / CIRCLE・POLY=スカラーのみ
     let me='<select id="e-mmode"><option value="none"'+(mm==='none'?' selected':'')+'>なし</option><option value="scalar"'+(mm==='scalar'?' selected':'')+'>一律</option>'+(isRect?('<option value="sides"'+(mm==='sides'?' selected':'')+'>四辺</option>'):'')+'</select>';
     if(mm==='scalar') me+=' <input type="number" id="e-margin" value="'+(e.margin||0)+'">';
     else if(mm==='sides'){ const m=e.margin||{}; me+=' F<input type="number" id="e-mf" value="'+(m.front||0)+'"> B<input type="number" id="e-mb" value="'+(m.back||0)+'"> L<input type="number" id="e-ml" value="'+(m.left||0)+'"> R<input type="number" id="e-mr" value="'+(m.right||0)+'">'; }
@@ -939,6 +945,7 @@ function renderTParams(){
   if(sel<0||sel>=plan.entries.length){ if(title) title.textContent='パラメータ（footprint）'; if(ht) ht.innerHTML='<span class="qbtn" id="pfp-help" role="button" tabindex="0" title="footprintの説明">?</span>'; box.innerHTML=planFpRows(); wirePlanFp(); return; } // 非選択時：この plan 自身の footprint を編集
   const e=plan.entries[sel], t=e.type, meta=metaRow(e);
   if(title) title.textContent='パラメータ（'+idOf(e)+'）';
+  if(div) div.style.display=''; // 基本↔type別 の区切り線は、エントリ選択時は全type（builder/area/plan/structure）で表示（非選択=footprint 編集時のみ非表示）
   if(t==='plan'||t==='structure'){ const kind=t, refv=(kind==='plan'?e.plan:e.structure)||'';
     const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
     const fp=e.footprint, fpinfo = fp ? (FP.info(fp)+(e.footprintOverflow?' <span style="color:#D24B4B">⚠はみ出しあり</span>':'')) : '（未読込＝マーカー表示）';
@@ -954,14 +961,14 @@ function renderTParams(){
       if(!(data.entries||[]).length && !(data.meta||[]).length){ status('子にエントリがありません'); return; }
       snapshot(); const n=expandRef(e, sel, data, nm); persist(); selParentChildren(Math.min(sel,plan.entries.length-1)); renderEntries(); renderEditor(); render(); status('展開: '+n+'件を取り込み（Undo可）', 4000); };
     wireGroupSel(e); return; }
-  if(Area.is(e)){ e.params=e.params||Area.defaults(e.type); const rand=Area.hasRandom(e), landMode=(MODE==='land');   // area（randomarea/childplan）は同一パス。差分は Area の能力（random/nestable）だけ
+  if(Area.is(e)){ e.params=e.params||Area.defaults(e.opt); const rand=Area.hasRandom(e), landMode=(MODE==='land');   // area は同一パス。差分は Area の能力（opt＝random/expandedplan）だけ
     const flds = landMode ? Area.regionFields(e) : Area.fields(e);   // land は配置系(形状/サイズ/layer)のみ。ランダム散布などの非配置系は出さない
     let rows = flds.map(([k,kind])=>areaFieldRow(e,k,kind)).join('');
     if(Area.nestable(e)) rows += frRow('group','', groupSelectHtml(e), '','','', '', 'fp'); // nestable(area/childplan)=親グループ選択行（land/plan 両方で表示）
     box.innerHTML = meta + rows;   // 説明は書かない（必要な説明は「?」モーダルに集約）
     if(ht) ht.innerHTML = (landMode ? ''   // land では抽選/子削除/planに戻す（＝配置系以外）は出さない
       : (rand ? '<button class="pri" id="ra-run">抽選</button><button id="ra-clear">子削除</button>'
-              : (e.type==='childplan' ? '<button id="cp-tofoot">planに戻す</button>' : '')))   // planに戻すは childplan（plan展開の派生）のみ。基底 area は戻す先が無いので非表示
+              : (Area.isExpanded(e) ? '<button id="cp-tofoot">planに戻す</button>' : '')))   // planに戻すは childplan（opt:expandedplan）のみ。基底 area は戻す先が無いので非表示
       + '<span class="qbtn" id="area-help" role="button" tabindex="0" title="areaの説明">?</span>';   // 抽選/子削除/planに戻すは能力別・説明は「?」へ
     wireAreaFields(e, flds);
     if(!landMode && rand) wireRandomButtons(e);
@@ -1152,30 +1159,29 @@ function entryLine(e){
   if(e.margin!==undefined) p.push('"margin": '+JSON.stringify(e.margin));
   if(e.ground!==undefined) p.push('"ground": '+JSON.stringify(e.ground));
   p.push('"type": '+JSON.stringify(e.type));
+  if(e.opt) p.push('"opt": '+JSON.stringify(e.opt)); // area の能力フラグ（rand/expandedplan）・mod は無視
   if(e.type==='plan') p.push('"plan": '+JSON.stringify(e.plan||''));
   else if(e.type==='structure') p.push('"structure": '+JSON.stringify(e.structure||''));
-  else p.push('"params": '+JSON.stringify(e.params||{}));
+  else p.push('"params": '+JSON.stringify(e.params||{}));   // builder＋area 共通。area は footprint フィールド(shape/depth/width/diameter/pts)＋対象外フィールド(layer/slope/smooth/散布)。mod は nonBuilderParams を無視
+  if(Area.isExpanded(e)&&e.plan) p.push('"plan": '+JSON.stringify(e.plan)); // childplan=展開元の子ファイル名（app専用・表示用）
   if((e.type==='plan'||e.type==='structure') && e.footprint){ p.push('"footprint": '+JSON.stringify(e.footprint)); if(e.footprintOverflow) p.push('"footprintOverflow": true'); } // 子から読んだ footprint＋はみ出しフラグのキャッシュ（mod は無視）
   if(e.cond && Object.keys(e.cond).length) p.push('"cond": '+JSON.stringify(e.cond)); // 抽選メタ(preset/seed/条件/fix)・mod は無視
   if(e.group) p.push('"group": '+JSON.stringify(e.group)); // 機能3 グルーピング（mod は無視）
   return '{'+p.join(', ')+'}';
 }
-function metaLine(e){ const rp=e.relPos||{}; const p=[];
-  if(e.id) p.push('"id": '+JSON.stringify(e.id));
-  p.push('"relPos": '+JSON.stringify({d:rp.d||0,h:rp.h||0,w:rp.w||0}));
-  p.push('"relDir": '+JSON.stringify(e.relDir||'FRONT'));
-  p.push('"type": '+JSON.stringify(e.type));
-  p.push('"params": '+JSON.stringify(e.params||{}));   // area（randomarea / childplan）共通＝region（shape/depth/width/diameter）。randomarea はランダム系も含む
-  if(e.type==='childplan'&&e.plan) p.push('"plan": '+JSON.stringify(e.plan)); // childplan=展開元の子ファイル名（表示用）
-  if(e.group) p.push('"group": '+JSON.stringify(e.group)); // childplan のネスト（親グループ所属）・mod は meta を無視
-  return '{'+p.join(', ')+'}';
+// 親 area → 子 の順に並べる（ground→body を担保・ネストは祖先から）。全エントリ（area 含む）が entries に出る。
+function orderedEntries(){
+  const es=plan.entries, byId={}; es.forEach((e,i)=>{ if(e&&e.id) byId[e.id]=i; });
+  const out=[], seen=new Set();
+  const visit=(i)=>{ if(seen.has(i)) return; const e=es[i]; const g=e&&e.group; const pi=(g!=null&&byId[g]!=null)?byId[g]:-1;
+    if(pi>=0 && !seen.has(pi)) visit(pi); if(seen.has(i)) return; seen.add(i); out.push(e); };
+  es.forEach((_,i)=>visit(i)); return out;
 }
 function buildPlanJson(){
-  const ents=plan.entries.filter(e=>!isGroupParent(e)), metas=plan.entries.filter(isGroupParent); // randomarea/childplan は meta（mod 無視）、他は entries（mod が建てる）
+  const ents=orderedEntries(); // meta 廃止：area も含め全エントリを entries に（親→子順）
   let s='{\n  "entries": [\n'+ents.map(e=>'    '+entryLine(e)).join(',\n')+(ents.length?'\n':'')+'  ]';
   if(plan.footprint){ s+=',\n  "footprint": '+JSON.stringify(plan.footprint); if(planOverflow()) s+=',\n  "footprintOverflow": true'; } // この plan 自身の footprint＋はみ出しフラグ（親の警告用・mod は無視）
   if(plan.landform){ s+=',\n  "landform": '+JSON.stringify(plan.landform); } // 地形ファイル参照（mod が plan 建築前に整地）
-  if(metas.length) s+=',\n  "meta": [\n'+metas.map(e=>'    '+metaLine(e)).join(',\n')+'\n  ]'; // アプリ専用（mod は entries のみ読む）
   return s+'\n}\n';
 }
 function renderJson(){ $('#json').value=buildPlanJson(); }
@@ -1470,15 +1476,22 @@ function polyArea(pts){ let a=0; for(let i=0,n=pts.length;i<n;i++){ const p=pts[
 function pointInPoly(pts,d,w){ let inside=false; for(let i=0,j=pts.length-1,n=pts.length;i<n;j=i++){ const di=pts[i].d, wi=pts[i].w, dj=pts[j].d, wj=pts[j].w;
   if(((wi>w)!==(wj>w)) && (d < (dj-di)*(w-wi)/((wj-wi)||1e-9)+di)) inside=!inside; } return inside; }
 function segDist(d,w,ad,aw,bd,bw){ const dd=bd-ad, dw=bw-aw, l2=dd*dd+dw*dw; let t=l2?((d-ad)*dd+(w-aw)*dw)/l2:0; t=Math.max(0,Math.min(1,t)); const cd=ad+t*dd, cw=aw+t*dw; return Math.hypot(d-cd,w-cw); }
+// local(area原点基準) の多角形を重心から外側へ dist だけ押し出す（area の margin＝スカラー一様外側）。
+function polyOffsetLocal(pts, dist){ if(!pts.length||!(dist>0)) return pts.map(v=>({d:v.d,w:v.w})); let cd=0,cw=0; pts.forEach(v=>{cd+=v.d;cw+=v.w;}); cd/=pts.length; cw/=pts.length;
+  return pts.map(v=>{ const dd=v.d-cd, dw=v.w-cw, len=Math.hypot(dd,dw); return len>1e-6?{d:v.d+dd/len*dist, w:v.w+dw/len*dist}:{d:v.d,w:v.w}; }); }
 function regionShape(e){
-  const p=e.params||{}, shp=p.shape||'RECT', rp=e.relPos||{}, dir=e.relDir||'FRONT';
+  const p=e.params||{}, shp=p.shape||'RECT', rp=e.relPos||{}, dir=e.relDir||'FRONT', m=marginOf(e);
   if(shp==='RECT'){ const extD=(+p.depth)||1, extW=(+p.width)||1;
     const corners=(d0,d1,w0,w1)=>[[d0,w0],[d1,w0],[d1,w1],[d0,w1]].map(([ld,lw])=>xform(ld,lw,rp,dir));
-    const body=corners(0,extD-1,0,extW-1); return {shape:'RECT', pts:body, body, reserved:body, region:true}; }
-  if(shp==='POLY'){ const pts=(p.pts||[]).map(v=>xform(v.d, v.w, rp, dir)); return {shape:'POLY', pts, body:pts, reserved:pts, region:true}; }
-  const c=xform(0,0,rp,dir), r=((+p.diameter)||2)/2, pts=[];
-  for(let a=0;a<360;a+=30){ const rad=a*Math.PI/180; pts.push({d:c.d+r*Math.cos(rad), w:c.w+r*Math.sin(rad)}); }
-  return {shape:'CIRCLE', center:c, r, rr:r, pts, reserved:pts, region:true};
+    const body=corners(0,extD-1,0,extW-1);
+    const reserved=(m.back||m.front||m.left||m.right)?corners(0-m.back, extD-1+m.front, 0-m.left, extW-1+m.right):body;
+    return {shape:'RECT', pts:body, body, reserved, region:true}; }
+  if(shp==='POLY'){ const loc=(p.pts||[]), body=loc.map(v=>xform(v.d, v.w, rp, dir));
+    const reserved=polyOffsetLocal(loc, m.radial||0).map(v=>xform(v.d, v.w, rp, dir));   // POLY margin=スカラー（一様外側・地形seed/帯表示用）
+    return {shape:'POLY', pts:body, body, reserved, region:true}; }
+  const c=xform(0,0,rp,dir), r=((+p.diameter)||2)/2, rr=r+(m.radial||0), pts=[], rpts=[];
+  for(let a=0;a<360;a+=30){ const rad=a*Math.PI/180; pts.push({d:c.d+r*Math.cos(rad), w:c.w+r*Math.sin(rad)}); rpts.push({d:c.d+rr*Math.cos(rad), w:c.w+rr*Math.sin(rad)}); }
+  return {shape:'CIRCLE', center:c, r, rr, pts, reserved:rpts, region:true};
 }
 // area ラベル描画の共通関数（plan=drawRegion / land=drawLandAreas で共用）。位置計算は一元化し、内容だけ opt で差し替える。
 function drawAreaLabels(e, sh, opt){ opt=opt||{}; const dpr=devicePixelRatio, rp=e.relPos||{}, h=(opt.h!=null)?opt.h:(rp.h||0);
@@ -1491,9 +1504,17 @@ function drawAreaLabels(e, sh, opt){ opt=opt||{}; const dpr=devicePixelRatio, rp
   if(SETTINGS.showSize){ const sz=entrySize(e); ctx.fillStyle='#CDE8DF'; ctx.font='bold '+(12*dpr)+'px monospace'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(opt.sizeText||('d'+sz.d+' h'+sz.h+' w'+sz.w), cx, cy+14*dpr); ctx.textAlign='left'; ctx.textBaseline='alphabetic'; } // サイズ=中心やや下
 }
 function drawRegion(e,onSel){ const sh=regionShape(e);
+  const pathPoly=(pts)=>{ ctx.beginPath(); pts.forEach((pt,k)=>{const [x,y]=w2c(pt.d,pt.w); k?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.closePath(); };
+  const pathCircle=(rad)=>{ const [cx,cy]=w2c(sh.center.d,sh.center.w); ctx.beginPath(); ctx.arc(cx,cy,rad*camo.scale,0,7); };
+  const isPoly=(sh.shape==='RECT'||sh.shape==='POLY');
+  // margin バンド（reserved 外形）＝薄い破線（area の margin は地形生成で考慮・重なり判定には使わない）
+  if(e.margin!=null){ ctx.setLineDash([1,3]); ctx.lineWidth=1; ctx.strokeStyle='rgba(79,138,123,.7)';
+    if(isPoly) pathPoly(sh.reserved); else pathCircle(sh.rr); ctx.stroke(); ctx.setLineDash([]); }
+  // ground（area は footprint＝body のみ・margin 除外）＝緑塗り
+  if(e.ground){ ctx.fillStyle='rgba(79,138,123,.18)'; if(isPoly) pathPoly(sh.body); else pathCircle(sh.r); ctx.fill(); }
   ctx.setLineDash([2,3]); ctx.lineWidth=onSel?2:1.2; ctx.strokeStyle=onSel?'#D4A93C':'#8A6E20'; ctx.fillStyle='rgba(212,169,60,.06)';
-  if(sh.shape==='RECT'||sh.shape==='POLY'){ ctx.beginPath(); sh.body.forEach((pt,k)=>{const [x,y]=w2c(pt.d,pt.w); k?ctx.lineTo(x,y):ctx.moveTo(x,y);}); ctx.closePath(); ctx.fill(); ctx.stroke(); }
-  else { const [cx,cy]=w2c(sh.center.d,sh.center.w); ctx.beginPath();ctx.arc(cx,cy,sh.r*camo.scale,0,7);ctx.fill();ctx.stroke(); }
+  if(isPoly){ pathPoly(sh.body); ctx.fill(); ctx.stroke(); }
+  else { pathCircle(sh.r); ctx.fill(); ctx.stroke(); }
   ctx.setLineDash([]);
   drawAreaLabels(e, sh); // 名前/座標/h/サイズの描画は共通関数（land と共用）
 }
@@ -1771,7 +1792,7 @@ function flattenItem(parent, it){ const prp=parent.relPos||{d:0,h:0,w:0}, pdir=p
 //  ・id を衝突回避で全採番し直し、group 参照を旧→新へ張替（子の内部ネストを保持）。
 //  ・子でトップレベル(group無し)だったアイテムは新 childplan 配下へ。孫(plan/structure 参照)はマーカーのまま（A方針・後で再展開＝ネスト）。
 function expandRef(parent, idx, child, refName){
-  const items=[...(child.entries||[]), ...(child.meta||[])].filter(it=>it&&it.type).map(it=>flattenItem(parent, it));
+  const items=[...(child.entries||[]), ...(child.meta||[])].filter(it=>it&&it.type).map(it=>flattenItem(parent, migEntry(it)));   // 旧形式の子ファイル（meta配列・旧type）も取り込み時に移行（type→area+opt・region平坦化）
   const used=new Set(); plan.entries.forEach(e=>{ if(e&&e.id) used.add(e.id); });
   const cnt={}, fresh=(type)=>{ let n=cnt[type]||0,id; do{ n++; id=type+n; }while(used.has(id)); cnt[type]=n; used.add(id); return id; };
   const cpId=fresh('childplan'), idMap={};
@@ -1779,7 +1800,7 @@ function expandRef(parent, idx, child, refName){
   items.forEach(c=>{ if(c.group){ c.group=idMap[c.group]||c.group; } else { c.group=cpId; } }); // 旧group→新group（ネスト保持）／トップレベルは新childplan配下
   const prp=parent.relPos||{d:0,h:0,w:0};
   const ar=areaFromExpansion(parent, items);   // childplan=area。region(params)と relPos を展開前参照 footprint（無ければ子の bbox）から算出
-  const cp={id:cpId, type:'childplan', relPos:ar.relPos, relDir:parent.relDir||'FRONT', plan:refName||'', params:ar.params};
+  const cp={id:cpId, type:'area', opt:Area.OPT_EXPANDED, relPos:ar.relPos, relDir:parent.relDir||'FRONT', plan:refName||'', params:ar.params};
   if(parent.group) cp.group=parent.group;   // 参照自身がネストされていたら childplan もその group を継承（外側ネスト維持）
   // 「planに戻す」で元の参照フレーム（plan原点・relDir・footprint）を厳密復元するため記憶。childplan.relPos は footprint最小角にずらして持つので plan原点とは別物＝anchorとの差分で移動も追従。保存JSON/modには出さずアプリ内autosaveのみ保持。
   cp.src={ relPos:{d:prp.d||0,h:prp.h||0,w:prp.w||0}, relDir:parent.relDir||'FRONT', anchor:{d:ar.relPos.d||0,h:ar.relPos.h||0,w:ar.relPos.w||0}, fp:parent.footprint?JSON.parse(JSON.stringify(parent.footprint)):null };
@@ -1900,7 +1921,7 @@ function importPlan(text){
     const out=[], used=new Set();                       // 各 randomarea の直後にその子を並べる
     metas.forEach(m=>{ out.push(m); const id=m.id||(m.params&&m.params.id); ents.forEach(c=>{ if(id!=null&&c.group===id){ out.push(c); used.add(c); } }); });
     ents.forEach(c=>{ if(!used.has(c)) out.push(c); });
-    plan={entries:out}; out.forEach(x=>{ if(x.footprint) x.footprint=FP.norm(x.footprint); }); if(d.footprint&&(d.footprint.shape==='RECT'||d.footprint.shape==='CIRCLE')) plan.footprint=FP.norm(d.footprint); selOne(-1); persist(); renderEntries(); renderEditor(); fitCam(); status('読込: entries '+ents.length+' / meta '+metas.length);
+    plan={entries:out}; out.forEach(x=>{ if(x.footprint) x.footprint=FP.norm(x.footprint); }); if(d.footprint&&(d.footprint.shape==='RECT'||d.footprint.shape==='CIRCLE')) plan.footprint=FP.norm(d.footprint); if(d.landform) plan.landform=d.landform; selOne(-1); persist(); renderEntries(); renderEditor(); fitCam(); status('読込: entries '+ents.length+' / meta '+metas.length);
   }catch(_){ status('plan.json の解析に失敗'); }
 }
 
@@ -2111,15 +2132,15 @@ function landAddArea(shape){ const rng=landRange(); if(!rng){ status('先に配�
   const rp=(shape==='RECT')?{d:cd-sz,h:0,w:cw-sz}:{d:cd,h:0,w:cw}; // RECT=左奥角／CIRCLE・POLY=中心
   plan.entries.push({id, type:'area', relPos:rp, relDir:'FRONT', params}); selOne(plan.entries.length-1);
   persist(); renderEntries(); renderEditor(); renderLandCtrl(); render(); status('area を追加（移動/リサイズ・layer/高さh はパラメータ欄で設定→生成）'); }
-// マスを走査して area が覆うセルに cb(セルindex) を呼ぶ。
+// マスを走査して area が覆うセルに cb(セルindex) を呼ぶ。地形生成の種領域は reserved（footprint＋margin）＝margin を考慮。
 function rasterAreaCells(e, g, cb){ const {gD,gW,cs,d0,w0}=g, sh=regionShape(e);
-  if(sh.shape==='POLY'){ const pts=sh.pts; if(pts.length<3) return; const ds=pts.map(p=>p.d),ws=pts.map(p=>p.w);
+  if(sh.shape==='POLY'){ const pts=sh.reserved; if(pts.length<3) return; const ds=pts.map(p=>p.d),ws=pts.map(p=>p.w);
     const a0=Math.max(0,Math.floor((Math.min(...ds)-d0)/cs)), a1=Math.min(gD-1,Math.floor((Math.max(...ds)-d0)/cs)), b0=Math.max(0,Math.floor((Math.min(...ws)-w0)/cs)), b1=Math.min(gW-1,Math.floor((Math.max(...ws)-w0)/cs));
     for(let cd=a0;cd<=a1;cd++) for(let cw=b0;cw<=b1;cw++){ const bd=d0+cd*cs, bw=w0+cw*cs; if(pointInPoly(pts,bd,bw)) cb(cd*gW+cw); } }
-  else if(sh.shape==='RECT'){ const ds=sh.body.map(p=>p.d),ws=sh.body.map(p=>p.w);
+  else if(sh.shape==='RECT'){ const ds=sh.reserved.map(p=>p.d),ws=sh.reserved.map(p=>p.w);
     const a0=Math.max(0,Math.floor((Math.min(...ds)-d0)/cs)), a1=Math.min(gD-1,Math.floor((Math.max(...ds)-d0)/cs)), b0=Math.max(0,Math.floor((Math.min(...ws)-w0)/cs)), b1=Math.min(gW-1,Math.floor((Math.max(...ws)-w0)/cs));
     for(let cd=a0;cd<=a1;cd++) for(let cw=b0;cw<=b1;cw++) cb(cd*gW+cw); }
-  else { const cx=sh.center.d, cwc=sh.center.w, r=sh.r, r2=r*r, a0=Math.max(0,Math.floor((cx-r-d0)/cs)), a1=Math.min(gD-1,Math.floor((cx+r-d0)/cs)), b0=Math.max(0,Math.floor((cwc-r-w0)/cs)), b1=Math.min(gW-1,Math.floor((cwc+r-w0)/cs));
+  else { const cx=sh.center.d, cwc=sh.center.w, r=sh.rr, r2=r*r, a0=Math.max(0,Math.floor((cx-r-d0)/cs)), a1=Math.min(gD-1,Math.floor((cx+r-d0)/cs)), b0=Math.max(0,Math.floor((cwc-r-w0)/cs)), b1=Math.min(gW-1,Math.floor((cwc+r-w0)/cs));
     for(let cd=a0;cd<=a1;cd++) for(let cw=b0;cw<=b1;cw++){ const bd=d0+cd*cs, bw=w0+cw*cs; if((bd-cx)*(bd-cx)+(bw-cwc)*(bw-cwc)<=r2) cb(cd*gW+cw); } } }
 // 生成：layer>0 の area を種（layer 昇順で塗る＝高 layer が後がち）に、間を緩和補間して高さマップを作る。
 // 地形パラメータは area ごと（layer>0 の時のみ有効）。傾斜距離=0へ減衰する距離(ブロック)、ぼかし=斜面を平均化する回数。

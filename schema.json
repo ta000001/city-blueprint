@@ -1,6 +1,21 @@
 {
-  "version": 20260919,
+  "version": 20261205,
+  "nonBuilderParams": ["layer", "slopeDist", "smooth", "builder", "source", "countMin", "countMax", "facing", "gap", "childMargin", "seed"],
   "builders": {
+    "area": {
+      "footprint": [
+        { "when": { "shape": "RECT" },   "shape": "RECT",   "anchor": "corner", "size": ["depth", "width"] },
+        { "when": { "shape": "CIRCLE" }, "shape": "CIRCLE", "anchor": "center", "size": ["diameter"] },
+        { "when": { "shape": "POLY" },   "shape": "POLY",   "anchor": "corner", "size": ["pts"] }
+      ],
+      "fields": {
+        "shape":    { "type": "enum", "values": ["RECT","CIRCLE","POLY"] },
+        "depth":    { "type": "int" },
+        "width":    { "type": "int" },
+        "diameter": { "type": "int" },
+        "pts":      { "type": "verts" }
+      }
+    },
     "house": {
       "footprint": { "shape": "RECT", "anchor": "corner", "size": ["depth", "width"] },
       "fields": {

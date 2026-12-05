@@ -1,6 +1,9 @@
 {
-  "version": 20260919,
+  "version": 20261205,
   "presets": {
+    "area": {
+      "DEFAULTS": { "shape": "RECT", "depth": 1, "width": 1, "diameter": 2, "pts": [] }
+    },
     "house": {
       "DEFAULTS": {
         "depth": 12, "width": 10, "numStories": 3, "floorHeight": 5,
