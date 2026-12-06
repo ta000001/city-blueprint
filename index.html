@@ -396,7 +396,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.21';
+const APP_VERSION='2.22';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1613,6 +1613,9 @@ async function scatterArea(m){
   plan.entries=plan.entries.filter(e=>e.group!==id);   // 既存の子を除去（再抽選）
   const rng=mulberry32((p.seed|0)||1), reg=regionWorld(m);
   const exclude=plan.entries.filter(e=>!isGroupParent(e) && !enclosesRegion(e,reg)).map(reservedRegion).filter(Boolean);   // area（randomarea/childplan）同士は衝突除外
+  const myLayer=areaLayer(m); // 自分より layer が高い area の領域は配置禁止ゾーン（重なり部分には置かない）。POLY は bbox 近似。
+  const blockAreas=plan.entries.filter(e=>isGroupParent(e) && e.id!==id && areaLayer(e)>myLayer)
+    .map(e=>{ const r=regionWorld(e); return r.shape==='RECT'?{kind:'rect',d0:r.d0,d1:r.d1,w0:r.w0,w1:r.w1}:{kind:'circle',cd:r.cd,cw:r.cw,r:r.r}; });
   const tmpl=rollParams(bt,src,rng); // footprint サイズ場は全子固定
   const sizeFields=footprintSizeFields(bt, Object.assign({}, defaultsOf(bt), tmpl));
   const fc=p.facing||(p.rotate===false?'front':'random');
@@ -1648,6 +1651,7 @@ async function scatterArea(m){
       if(!regionContains(reg,child)) return null;
       const rr=reservedRegion(child); if(!rr) return null;
       if(exclude.some(x=>regOverlap(inflate(rr,gap),x)) || placed.some(x=>regOverlap(inflate(rr,gap),x))) return null;
+      if(blockAreas.some(x=>regOverlap(rr,x))) return null; // 自分より高 layer の area と重なる位置には置かない
       return {child, rr, score:boundaryScore(toBBox(rr), reg)};
     };
     while(made<cap && cand<CANDCAP){ // phase0=辺/角寄せで詰め→詰まらなくなったら phase1=一様でgap埋め
