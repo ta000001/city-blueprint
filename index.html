@@ -396,7 +396,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.24';
+const APP_VERSION='2.25';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -499,7 +499,7 @@ const Area = {
   is(e){ return !!e && e.type==='area'; },
   hasRandom(e){ return !!e && e.opt===Area.OPT_RAND; },
   isExpanded(e){ return !!e && e.opt===Area.OPT_EXPANDED; },
-  nestable(e){ return Area.is(e); },   // area は全て子としてネスト可。randomarea も親になれる（手動ネストの子は scatter フラグなし＝抽選結果とは別に保持）
+  nestable(e){ return Area.is(e); },   // area は全て子としてネスト可。randomarea も親になれる（手動ネストの子は rndGenerated フラグなし＝抽選結果とは別に保持）
   shape(e){ return regionShape(e); },                                  // world 図形は region（params 由来）に一本化
   regionFields(e){ const shp=((e.params||{}).shape)||'RECT'; // RECT/CIRCLE/POLY（random/非random とも。random POLY は散布を多角形内に厳密収容＝凹対応）
     const shapeKind='enum3';
@@ -720,7 +720,7 @@ function normalizeAll(){ ensureIds(); if(!SCHEMA) return; plan.entries.forEach(n
 // 旧 area 型（randomarea/childplan）→ 単一 type:"area"＋opt へ移行。migRA（旧 region 平坦化・旧 type 前提）の後に呼ぶこと。
 function migAreaType(e){ if(!e||!e.type) return; if(e.type==='randomarea'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_RAND; } else if(e.type==='childplan'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_EXPANDED; } }
 // 旧データ移行：region平坦化→type/opt統一→top-level seed→cond.seed / cond の各条件に fix 既定(false) を付与
-function migEntry(e){ migRA(e); migAreaType(e); if(e&&e.seed!=null){ e.cond=e.cond||{}; e.cond.seed=e.seed; delete e.seed; } if(e&&e.cond){ for(const k of Object.keys(e.cond)){ if(k==='preset'||k==='seed') continue; const c=e.cond[k]; if(c&&typeof c==='object'&&('range' in c||Array.isArray(c.choice))&&c.fix===undefined) c.fix=false; } } return e; }
+function migEntry(e){ migRA(e); migAreaType(e); if(e&&e.scatter!=null){ if(e.scatter) e.rndGenerated=true; delete e.scatter; } /* v2.24 の scatter フラグ→rndGenerated へ改称 */ if(e&&e.seed!=null){ e.cond=e.cond||{}; e.cond.seed=e.seed; delete e.seed; } if(e&&e.cond){ for(const k of Object.keys(e.cond)){ if(k==='preset'||k==='seed') continue; const c=e.cond[k]; if(c&&typeof c==='object'&&('range' in c||Array.isArray(c.choice))&&c.fix===undefined) c.fix=false; } } return e; }
 function persist(){ normalizeAll(); try{ localStorage.setItem('city-blueprint:plan', JSON.stringify(plan)); }catch(_){}
   snapshot(); renderJson(); render(); updateTools(); }
 
@@ -792,8 +792,8 @@ function validNestDrop(srcI,tgtI){ const s=plan.entries[srcI], t=plan.entries[tg
   if(s.group===t.id) return false;                      // 既に同じ親＝no-op
   return true; }
 function applyNest(srcI,tgtI){ if(!validNestDrop(srcI,tgtI)){ status('そこへはネストできません（自身/子孫・親候補以外）'); return; }
-  snapshot(); const s=plan.entries[srcI], t=plan.entries[tgtI]; s.group=t.id; delete s.scatter; const n=enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト: '+idOf(s)+' → '+idOf(t)+(n?('（子の layer を自動引上げ '+n+'件）'):'')); } // 手動ネスト=抽選所有を外す（scatter フラグ解除）
-function applyUnnest(srcI){ const s=plan.entries[srcI]; if(!s||!s.group) return; snapshot(); delete s.group; delete s.scatter; enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト解除: '+idOf(s)); }
+  snapshot(); const s=plan.entries[srcI], t=plan.entries[tgtI]; s.group=t.id; delete s.rndGenerated; const n=enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト: '+idOf(s)+' → '+idOf(t)+(n?('（子の layer を自動引上げ '+n+'件）'):'')); } // 手動ネスト=抽選所有を外す（rndGenerated フラグ解除）
+function applyUnnest(srcI){ const s=plan.entries[srcI]; if(!s||!s.group) return; snapshot(); delete s.group; delete s.rndGenerated; enforceParentChildLayers(); persist(); renderEntries(); renderEditor(); render(); status('ネスト解除: '+idOf(s)); }
 function wireNestDrag(root){ if(!root) return; let overEl=null;
   const clearOver=()=>{ if(overEl){ overEl.classList.remove('drop-ok','drop-bad'); overEl=null; } };
   root.onclick=(ev)=>{ if(ev.target.closest('.nrow')) return; if(sel>=0||selset.size>0){ selOne(-1); renderEntries(); renderEditor(); render(); status('選択を解除'); } }; // ツリーの余白クリックで選択解除
@@ -872,7 +872,7 @@ function renderEditor(){
 // type別パラメータ（選択中エントリの params / 参照 / randomarea 条件）をインライン表示
 // group は基本パラメータとして #editor 側に表示（groupSelectHtml/renderEditor）。metaRow は後方互換のため空を返す
 function metaRow(e){ return ''; }
-function wireGroupSel(e){ const g=$('#e-group'); if(g) g.onchange=()=>{ const v=g.value; if(v) e.group=v; else delete e.group; delete e.scatter; const n=enforceParentChildLayers(); // 手動で group 変更=抽選所有を外す（scatter 解除）／ネスト時に親<子 を保つよう子の layer を自動引き上げ
+function wireGroupSel(e){ const g=$('#e-group'); if(g) g.onchange=()=>{ const v=g.value; if(v) e.group=v; else delete e.group; delete e.rndGenerated; const n=enforceParentChildLayers(); // 手動で group 変更=抽選所有を外す（rndGenerated 解除）／ネスト時に親<子 を保つよう子の layer を自動引き上げ
   persist(); renderEntries(); renderEditor(); renderTParams(); render(); if(n) status('ネストに合わせて layer を自動で引き上げました（'+n+'件）'); }; }
 function hiddenSizeFields(type, probe){ const b=SCHEMA.builders[type]; if(!b||!Array.isArray(b.footprint)) return new Set(); // ⑯ 非活性なサイズ場を隠す
   const active=new Set(footprintSizeFields(type,probe)), hid=new Set();
@@ -1173,7 +1173,7 @@ function entryLine(e){
   if((e.type==='plan'||e.type==='structure') && e.footprint){ p.push('"footprint": '+JSON.stringify(e.footprint)); if(e.footprintOverflow) p.push('"footprintOverflow": true'); } // 子から読んだ footprint＋はみ出しフラグのキャッシュ（mod は無視）
   if(e.cond && Object.keys(e.cond).length) p.push('"cond": '+JSON.stringify(e.cond)); // 抽選メタ(preset/seed/条件/fix)・mod は無視
   if(e.group) p.push('"group": '+JSON.stringify(e.group)); // 機能3 グルーピング（mod は無視）
-  if(e.scatter) p.push('"scatter": true'); // 抽選で撒いた子の印（app専用・mod は無視・再抽選で入替／抽選結果削除の対象＝手動ネストの子と区別）
+  if(e.rndGenerated) p.push('"rndGenerated": true'); // 抽選で撒いた子の印（app専用・mod は無視＝top-level未知キー素通り／再抽選で入替・抽選結果削除の対象＝手動ネストの子と区別）
   return '{'+p.join(', ')+'}';
 }
 // 親 area → 子 の順に並べる（ground→body を担保・ネストは祖先から）。全エントリ（area 含む）が entries に出る。
@@ -1623,7 +1623,7 @@ let scatterBusy=false; // 抽選の多重起動ガード
 async function scatterArea(m){
   const p=m.params, id=m.id, bt=p.builder, src=p.source, cm=p.childMargin|0, gap=p.gap|0;
   const cmin=p.countMin|0, cmax=p.countMax|0, cap=cmax>0?cmax:Infinity; // 下限~上限（上限0=無制限＝詰める）
-  plan.entries=plan.entries.filter(e=>!(e.group===id && e.scatter));   // 既存の「抽選で撒いた子」だけ除去（手動でネストした子は残す）
+  plan.entries=plan.entries.filter(e=>!(e.group===id && e.rndGenerated));   // 既存の「抽選で撒いた子」だけ除去（手動でネストした子は残す）
   const rng=mulberry32((p.seed|0)||1), reg=regionWorld(m);
   const msh=regionShape(m), poly=(msh.shape==='POLY')?msh.body:null; // POLY は候補を bbox(reg)で生成→多角形内に厳密収容（凹対応）
   const exclude=plan.entries.filter(e=>!isGroupParent(e) && !enclosesRegion(e,reg)).map(reservedRegion).filter(Boolean);   // area（randomarea/childplan）同士は衝突除外
@@ -1660,7 +1660,7 @@ async function scatterArea(m){
     };
     const makeChild=(c)=>{ if(!c) return null;
       const params=rollParams(bt,src,rng); for(const sf of sizeFields){ if(sf in tmpl) params[sf]=tmpl[sf]; }
-      const child={type:bt, relDir:c.relDir||'FRONT', relPos:{d:c.pos.d,h:0,w:c.pos.w}, params, group:id, scatter:true}; if(cm>0) child.margin=cm; normalizeEntry(child);
+      const child={type:bt, relDir:c.relDir||'FRONT', relPos:{d:c.pos.d,h:0,w:c.pos.w}, params, group:id, rndGenerated:true}; if(cm>0) child.margin=cm; normalizeEntry(child);
       if(c.relDir==null){ const b=reservedBBox(child); if(b) child.relDir=outwardDir(b, placed.map(toBBox), reg); } // outward の角/一様
       if(poly ? !childInPoly(poly,child) : !regionContains(reg,child)) return null;
       const rr=reservedRegion(child); if(!rr) return null;
@@ -1743,7 +1743,7 @@ function areaPolyVertex(e,dir){ const p=e.params; if(!p||p.shape!=='POLY'||!p.pt
   persist(); renderEntries(); renderTParams(); render(); }
 function wireRandomButtons(e){ const p=e.params;   // random 能力の area 専用ボタン（抽選/抽選結果削除）
   $('#ra-run').onclick=(ev)=>{ if(scatterBusy) return; scatterBusy=true; flashBtn(ev.currentTarget); p.seed=Math.floor(Math.random()*1e9); scatterArea(e).finally(()=>{ scatterBusy=false; busy(false); }); };
-  $('#ra-clear').onclick=()=>{ plan.entries=plan.entries.filter(x=>!(x.group===e.id && x.scatter)); sel=-1; selset.clear(); persist();renderEntries();renderEditor();render(); status('抽選結果を削除（手動ネストの子は保持）'); };
+  $('#ra-clear').onclick=()=>{ plan.entries=plan.entries.filter(x=>!(x.group===e.id && x.rndGenerated)); sel=-1; selset.clear(); persist();renderEntries();renderEditor();render(); status('抽選結果を削除（手動ネストの子は保持）'); };
 }
 
 /* ---------- 保存先（File System Access API + IndexedDB）: mc-blueprint から流用 ---------- */
