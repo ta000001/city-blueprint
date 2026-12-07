@@ -396,7 +396,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.26';
+const APP_VERSION='2.27';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1226,13 +1226,15 @@ function worldShape(e){
   return sh;
 }
 // ---------- 重なり判定（確保領域 = footprint + margin）----------
-function reservedRegion(e){
-  if(isGroupParent(e)) return null; // area（randomarea/childplan）は重なり判定対象外
-  const sh=worldShape(e); if(!sh) return null; // plan/structure(marker) は footprint なし→対象外
+// エントリが配置上占める領域＝keep-out の正準形（margin 込み）。building も area も共通・RECT/CIRCLE/POLY を返す。
+function keepoutRegion(e){ const sh=worldShape(e); if(!sh) return null; // plan/structure(marker) は footprint なし→対象外
+  if(sh.shape==='POLY') return {kind:'poly', pts:sh.reserved};        // 多角形（margin 分 外側に膨張済み＝polyOffsetLocal）
   if(sh.shape==='RECT'){ const ds=sh.reserved.map(p=>p.d), ws=sh.reserved.map(p=>p.w);
     return {kind:'rect', d0:Math.min(...ds), d1:Math.max(...ds), w0:Math.min(...ws), w1:Math.max(...ws)}; }
-  return {kind:'circle', cd:sh.center.d, cw:sh.center.w, r:sh.rr};
+  return {kind:'circle', cd:sh.center.d, cw:sh.center.w, r:sh.rr};    // 円＋margin
 }
+// 一般の重なり判定（建築物同士・警告・抽選 exclude）では area は対象外。keep-out 形の取り出しは keepoutRegion に一本化（泣き別れ解消）。
+function reservedRegion(e){ return isGroupParent(e) ? null : keepoutRegion(e); }
 function bodyRegion(e){
   if(isGroupParent(e)) return null; // area（randomarea/childplan）は重なり判定対象外
   const sh=worldShape(e); if(!sh) return null; // marker は対象外
@@ -1639,12 +1641,9 @@ async function scatterArea(m){
   const rng=mulberry32((p.seed|0)||1), reg=regionWorld(m);
   const msh=regionShape(m), poly=(msh.shape==='POLY')?msh.body:null; // POLY は候補を bbox(reg)で生成→多角形内に厳密収容（凹対応）
   const exclude=plan.entries.filter(e=>!isGroupParent(e) && !enclosesRegion(e,reg)).map(reservedRegion).filter(Boolean);   // area（randomarea/childplan）同士は衝突除外
-  const myLayer=areaLayer(m); // 自分より layer が高い area の領域は配置禁止ゾーン（重なり部分には置かない）。実形で判定（POLY=多角形そのもの・円=円・矩形=bboxで実形一致）。
+  const myLayer=areaLayer(m); // 自分より layer が高い area の領域は配置禁止ゾーン（重なり部分には置かない）。keepoutRegion で実形＋margin 込み判定（建築物の keep-out と同一関数＝泣き別れ解消）。
   const blockAreas=plan.entries.filter(e=>isGroupParent(e) && e.id!==id && areaLayer(e)>myLayer)
-    .map(e=>{ const sh=regionShape(e);
-      if(sh.shape==='POLY') return {kind:'poly', pts:sh.body};
-      if(sh.shape==='CIRCLE') return {kind:'circle', cd:sh.center.d, cw:sh.center.w, r:sh.r};
-      const ds=sh.body.map(p=>p.d), ws=sh.body.map(p=>p.w); return {kind:'rect', d0:Math.min(...ds),d1:Math.max(...ds),w0:Math.min(...ws),w1:Math.max(...ws)}; });
+    .map(keepoutRegion).filter(Boolean);
   const tmpl=rollParams(bt,src,rng); // footprint サイズ場は全子固定
   const sizeFields=footprintSizeFields(bt, Object.assign({}, defaultsOf(bt), tmpl));
   const fc=p.facing||(p.rotate===false?'front':'random');
