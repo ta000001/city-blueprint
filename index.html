@@ -396,7 +396,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.27';
+const APP_VERSION='2.28';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -721,7 +721,7 @@ function normalizeAll(){ ensureIds(); if(!SCHEMA) return; plan.entries.forEach(n
 function migAreaType(e){ if(!e||!e.type) return; if(e.type==='randomarea'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_RAND; } else if(e.type==='childplan'){ e.type='area'; if(!e.opt) e.opt=Area.OPT_EXPANDED; } }
 // 旧データ移行：region平坦化→type/opt統一→top-level seed→cond.seed / cond の各条件に fix 既定(false) を付与
 function migEntry(e){ migRA(e); migAreaType(e); if(e&&e.scatter!=null){ if(e.scatter) e.rndGenerated=true; delete e.scatter; } /* v2.24 の scatter フラグ→rndGenerated へ改称 */ if(e&&e.seed!=null){ e.cond=e.cond||{}; e.cond.seed=e.seed; delete e.seed; } if(e&&e.cond){ for(const k of Object.keys(e.cond)){ if(k==='preset'||k==='seed') continue; const c=e.cond[k]; if(c&&typeof c==='object'&&('range' in c||Array.isArray(c.choice))&&c.fix===undefined) c.fix=false; } } return e; }
-function persist(){ normalizeAll(); try{ localStorage.setItem('city-blueprint:plan', JSON.stringify(plan)); }catch(_){}
+function persist(){ normalizeAll(); clampAllFootprints(); try{ localStorage.setItem('city-blueprint:plan', JSON.stringify(plan)); }catch(_){}
   snapshot(); renderJson(); render(); updateTools(); }
 
 /* ---------- entries panel ---------- */
@@ -1319,11 +1319,12 @@ function resizeHandleAt(e,px,py){ if(!((e.type in SCHEMA.builders)||isGroupParen
     for(let k=0;k<4;k++){ const c=sh.body[k]; const [hx,hy]=w2c(c.d,c.w); if(Math.hypot(px-hx,py-hy)<=R){ const o=sh.body[(k+2)%4]; return {type:'corner', opp:{d:o.d,w:o.w}}; } } return null; }
   const [cx,cy]=w2c(sh.center.d,sh.center.w+sh.r); return (Math.hypot(px-cx,py-cy)<=R)?{type:'rim'}:null; }
 function sizeFieldsOf(e){ if(!(e.type in SCHEMA.builders)) return null; const pr={}, f=SCHEMA.builders[e.type].fields; for(const k of Object.keys(f)) pr[k]=fieldVal(e,e.type,k); return footprintSizeFields(e.type,pr); }
-function setSizeFields(e,vals){ // vals=[depth,width] or [diameter]
+function setSizeFields(e,vals){ // vals=[depth,width] or [diameter]。上限マス数にクランプ（ドラッグ等の共通 setter）
+  vals = (vals.length===2) ? clampRectDims(vals[0],vals[1]) : (vals.length===1 ? [clampDiameter(vals[0])] : vals);
   if(isGroupParent(e)){ e.params=e.params||{}; if(vals.length===2){ e.params.depth=vals[0]; e.params.width=vals[1]; } else e.params.diameter=vals[0]; return; }   // area（randomarea / childplan）共通
   const sf=sizeFieldsOf(e); if(!sf) return; e.params=e.params||{}; sf.forEach((k,i)=>{ if(e.cond&&e.cond[k]&&e.cond[k].fix) return; /* fix軸は据え置き（値・fix保持） */ if(e.cond) delete e.cond[k]; if(vals[i]!=null) e.params[k]=vals[i]; }); }
 function applyResize(e,p,hz){ const dir=e.relDir||'FRONT', rp=e.relPos||{};
-  if(hz.type==='vertex'){ e.params=e.params||{}; const loc=invXform(Math.round(p.d),Math.round(p.w),rp,dir); if(e.params.pts&&e.params.pts[hz.vi]) e.params.pts[hz.vi]={d:loc.d, w:loc.w}; return; } // 多角形の頂点を移動（world→local）
+  if(hz.type==='vertex'){ e.params=e.params||{}; const loc=invXform(Math.round(p.d),Math.round(p.w),rp,dir); if(e.params.pts&&e.params.pts[hz.vi]){ const old=e.params.pts[hz.vi]; e.params.pts[hz.vi]={d:loc.d, w:loc.w}; if(!polyFits(e.params.pts)) e.params.pts[hz.vi]=old; } return; } // 多角形の頂点を移動（world→local）。上限マス超過になる移動は却下（直前位置を維持）
   if(hz.type==='corner'){ const Pd=Math.round(p.d), Pw=Math.round(p.w), od=hz.opp.d, ow=hz.opp.w;
     const swap=(dir==='RIGHT'||dir==='LEFT');
     let depth=Math.max(1, swap?(Math.abs(Pw-ow)+1):(Math.abs(Pd-od)+1));
@@ -1737,7 +1738,10 @@ function wireAreaFields(e, fields){ const p=e.params=e.params||{}; wireSteppers(
     else if(k==='slopeDist'||k==='smooth'){ const isS=(k==='slopeDist'), mx=isS?(SETTINGS.slopeMax||256):(SETTINGS.smoothMax||60); const num=$('#ar-'+k), sl=$('#ars-'+k); // 傾斜距離/ぼかし：ステッパー↔スライダー同期＋上限クランプ
       const apply=val=>{ const nv=Math.max(0,Math.min(mx,Math.round(val||0))); p[k]=nv; if(num&&(+num.value!==nv)) num.value=nv; if(sl&&(+sl.value!==nv)) sl.value=nv; persist();renderEntries();render(); };
       if(num) num.oninput=()=>apply(+num.value); if(sl) sl.oninput=()=>apply(+sl.value); }
-    else { const min=(k==='depth'||k==='width'||k==='diameter')?1:0; el.oninput=()=>{ p[k]=Math.max(min,Math.round(+el.value||0)); persist();renderEntries(); if(k==='layer') renderTParams(); render(); }; } // layer 変更で地形フィールド(傾斜距離/ぼかし)の表示切替
+    else { const min=(k==='depth'||k==='width'||k==='diameter')?1:0; el.oninput=()=>{ let v=Math.max(min,Math.round(+el.value||0));
+        if(k==='depth') v=clampDimGiven(v, p.width); else if(k==='width') v=clampDimGiven(v, p.depth); else if(k==='diameter') v=clampDiameter(v); // 上限マス数にクランプ
+        if((k==='depth'||k==='width'||k==='diameter') && +el.value!==v){ el.value=v; status('footprint の上限 '+FP_MAX_CELLS.toLocaleString()+' マスに合わせて調整しました'); } // クランプ値を入力欄にも反映
+        p[k]=v; persist();renderEntries(); if(k==='layer') renderTParams(); render(); }; } // layer 変更で地形フィールド(傾斜距離/ぼかし)の表示切替
   });
 }
 // area の形状切替（RECT/CIRCLE/POLY）。現状の bbox/中心/半径を基準に、見た目の位置を保って変換。
@@ -2027,6 +2031,26 @@ let land=null, landHist=[], landFuture=[], landDrag=null, landSaveT=null;
 const LAND_MAX_CELLS=5000000;   // グリッドのマス数上限（2048²=約419万を許容）
 const LAND_DRAW_CELLS=20000;    // 1描画で塗る最大マス数（超過はストライドで間引き）
 const LAND_JSON_CELLS=5000;     // JSON プレビューに全マスを出す上限（超過はサマリ）
+// ---- footprint のマス数上限（＝整地グリッドと同じ）。画面操作(ドラッグ/ステッパー/頂点)で超過できないようクランプ（計算はこの一式に集約） ----
+const FP_MAX_CELLS=LAND_MAX_CELLS;
+function fpMaxDiameter(){ return Math.floor(2*Math.sqrt(FP_MAX_CELLS/Math.PI)); }     // 円：面積πr²≤上限 の最大直径
+function clampDimGiven(val, other){ val=Math.max(1,Math.round(val||1)); other=Math.max(1,Math.round(other||1)); return Math.min(val, Math.max(1, Math.floor(FP_MAX_CELLS/other))); } // 他軸固定で1軸をクランプ
+function clampRectDims(d,w){ d=Math.max(1,Math.round(d||1)); w=Math.max(1,Math.round(w||1)); if(d*w<=FP_MAX_CELLS) return [d,w]; if(d>=w) d=Math.max(1,Math.floor(FP_MAX_CELLS/w)); else w=Math.max(1,Math.floor(FP_MAX_CELLS/d)); return [d,w]; } // 両軸変化（角ドラッグ）：大きい方を縮めて積≤上限
+function clampDiameter(dia){ return Math.min(Math.max(1,Math.round(dia||1)), fpMaxDiameter()); }
+function polyFits(pts){ return !pts || pts.length<3 || polyArea(pts)<=FP_MAX_CELLS; } // 多角形の面積が上限内か
+function shrinkPolyToFit(p){ const pts=p&&p.pts; if(!pts||pts.length<3) return; const A=polyArea(pts); if(!(A>FP_MAX_CELLS)) return; // 重心へ向け一様縮小して面積≤上限
+  const s=Math.sqrt(FP_MAX_CELLS/A); let cd=0,cw=0; pts.forEach(v=>{cd+=v.d;cw+=v.w;}); cd/=pts.length; cw/=pts.length;
+  p.pts=pts.map(v=>({d:Math.round(cd+(v.d-cd)*s), w:Math.round(cw+(v.w-cw)*s)})); }
+function clampFpObj(fp){ if(!fp) return fp; // plan.footprint（FP）を上限内へ
+  if(FP.isCircle(fp)){ const h=FP.hRange(fp); return FP.circle(clampDiameter(fp.diameter!=null?fp.diameter:2*FP.radius(fp)), h[0], h[1]); }
+  if(FP.isRect(fp)){ const d=FP.dRange(fp), w=FP.wRange(fp), h=FP.hRange(fp); const [cd,cw]=clampRectDims(d[1]-d[0]+1, w[1]-w[0]+1); return FP.rect({d:d[0],w:w[0],h:h[0]},{d:d[0]+cd-1,w:w[0]+cw-1,h:h[1]}); }
+  return fp; }
+function clampAllFootprints(){ // 取りこぼし防止の最終クランプ（形切替/貼付/読込/ステッパー全て）。persist から呼ぶ。
+  plan.entries.forEach(e=>{ const p=e.params; if(!p||!Area.is(e)) return; const shp=p.shape||'RECT'; // area の footprint のみ対象（builder は schema 範囲で現実的に上限未満）
+    if(shp==='CIRCLE'){ if(p.diameter!=null) p.diameter=clampDiameter(p.diameter); }
+    else if(shp==='POLY'){ shrinkPolyToFit(p); }
+    else { const [d,w]=clampRectDims(p.depth, p.width); p.depth=d; p.width=w; } });
+  if(plan.footprint) plan.footprint=clampFpObj(plan.footprint); }
 const landKey=()=>'land:'+planName;
 function landDef(){ return { atmosTop:16, groundBottom:-4, groundMat:{block:'minecraft:dirt'}, cellSize:1, d0:0,w0:0,gD:0,gW:0, heights:new Int16Array(0) }; } // 高さ範囲は plan の area に一本化（regions 廃止）
 function ensureLand(){ if(!land) land=landDef(); if(land.cellSize==null) land.cellSize=1; if(!land.heights) land.heights=new Int16Array(0); return land; }
@@ -2151,6 +2175,7 @@ function landMove(e){ if(!landDrag) return; const p=landWorldAt(e);
   if(landDrag.fpresize){ const fp=plan.footprint; if(!fp){ landDrag=null; return; } const h=FP.hRange(fp); // footprint サイズ（CIRCLE=原点中心で径／RECT=対角固定）
     if(landDrag.circle){ plan.footprint=FP.circle(Math.max(1,Math.round(2*Math.hypot(p.d,p.w))), h[0], h[1]); }
     else { const Pd=Math.round(p.d),Pw=Math.round(p.w),o=landDrag.opp; plan.footprint=FP.rect({d:Math.min(Pd,o.d),w:Math.min(Pw,o.w),h:h[0]},{d:Math.max(Pd,o.d),w:Math.max(Pw,o.w),h:h[1]}); }
+    plan.footprint=clampFpObj(plan.footprint); // 上限マス数を超えないようライブでクランプ
     landDrag.moved=true; cv.style.cursor='nwse-resize'; render(); return; }
   if(landDrag.fpmove){ const fp=plan.footprint; if(!fp){ landDrag=null; return; } const dd=Math.round(p.d-landDrag.startD), dw=Math.round(p.w-landDrag.startW), o=landDrag.orig; // footprint 平行移動（サイズ保持）
     plan.footprint=FP.rect({d:o.d[0]+dd,w:o.w[0]+dw,h:o.h[0]},{d:o.d[1]+dd,w:o.w[1]+dw,h:o.h[1]}); if(dd||dw) landDrag.moved=true; cv.style.cursor='move'; render(); return; }
@@ -2390,6 +2415,7 @@ function boot(){
     if(drag&&drag.mode==='fpresize'){ const q=ptWorld(e), fp=plan.footprint; if(!fp){ drag=null; return; } const h=FP.hRange(fp); // サイズ変更（CIRCLE=原点中心で径／RECT=対角固定）
       if(drag.circle){ plan.footprint=FP.circle(Math.max(1,Math.round(2*Math.hypot(q.d,q.w))), h[0], h[1]); }
       else { const Pd=Math.round(q.d),Pw=Math.round(q.w),o=drag.opp; plan.footprint=FP.rect({d:Math.min(Pd,o.d),w:Math.min(Pw,o.w),h:h[0]},{d:Math.max(Pd,o.d),w:Math.max(Pw,o.w),h:h[1]}); }
+      plan.footprint=clampFpObj(plan.footprint); // 上限マス数を超えないようライブでクランプ
       drag.moved=true; cv.style.cursor='nwse-resize'; render(); return; }
     if(drag&&drag.mode==='fpmove'){ const q=ptWorld(e), fp=plan.footprint; if(!fp){ drag=null; return; } const dd=Math.round(q.d-drag.startD), dw=Math.round(q.w-drag.startW), o=drag.orig; // RECT 平行移動（サイズ保持）
       plan.footprint=FP.rect({d:o.d[0]+dd,w:o.w[0]+dw,h:o.h[0]},{d:o.d[1]+dd,w:o.w[1]+dw,h:o.h[1]}); if(dd||dw) drag.moved=true; cv.style.cursor='move'; render(); return; }
