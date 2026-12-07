@@ -396,7 +396,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.25';
+const APP_VERSION='2.26';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1553,6 +1553,18 @@ function circleInPoly(cd,cw,r,pts){ if(!pointInPoly(pts,cd,cw)) return false; //
 function childInPoly(pts, child){ const rr=reservedRegion(child); if(!rr) return false;
   if(rr.kind==='circle') return circleInPoly(rr.cd,rr.cw,rr.r,pts);
   return rectInPoly({d0:rr.d0,d1:rr.d1,w0:rr.w0,w1:rr.w1}, pts); }
+// ---- 重なり判定（内包ではなく交差）：禁止ゾーン（高 layer area）を実形で判定する用 ----
+function rectPolyOverlap(b, pts){ const cs=[{d:b.d0,w:b.w0},{d:b.d1,w:b.w0},{d:b.d1,w:b.w1},{d:b.d0,w:b.w1}]; // 矩形とポリゴンの交差
+  if(cs.some(c=>pointInPoly(pts,c.d,c.w))) return true;                       // 矩形の角がポリゴン内
+  if(pts.some(p=>p.d>=b.d0&&p.d<=b.d1&&p.w>=b.w0&&p.w<=b.w1)) return true;    // ポリゴン頂点が矩形内
+  const re=[[cs[0],cs[1]],[cs[1],cs[2]],[cs[2],cs[3]],[cs[3],cs[0]]];
+  for(let i=0,n=pts.length;i<n;i++){ const a=pts[i], z=pts[(i+1)%n]; for(const [s,t] of re) if(segCross(s,t,a,z)) return true; } // 辺同士の交差
+  return false; }
+function circlePolyOverlap(cd,cw,r,pts){ if(pointInPoly(pts,cd,cw)) return true; // 中心がポリゴン内
+  for(let i=0,n=pts.length;i<n;i++){ if(segDist(cd,cw,pts[i].d,pts[i].w,pts[(i+1)%n].d,pts[(i+1)%n].w)<=r) return true; } return false; } // 辺が半径内
+// 子の確保領域 rr（rect/circle）が禁止ゾーン blk（rect/circle/poly=実形）と重なるか
+function blockHit(rr, blk){ if(blk.kind==='poly'){ return rr.kind==='circle' ? circlePolyOverlap(rr.cd,rr.cw,rr.r,blk.pts) : rectPolyOverlap({d0:rr.d0,d1:rr.d1,w0:rr.w0,w1:rr.w1}, blk.pts); }
+  return regOverlap(rr, blk); } // rect/circle 禁止ゾーンは従来通り（RECT area の bbox は 90°回転のみ＝実形と一致）
 function randomFitPos(child, reg, rng){
   const saved=child.relPos; child.relPos={d:0,h:0,w:0}; const b=reservedBBox(child); child.relPos=saved; if(!b) return null;
   if(reg.shape==='RECT'){ const loD=reg.d0-b.d0, hiD=reg.d1-b.d1, loW=reg.w0-b.w0, hiW=reg.w1-b.w1; if(loD>hiD||loW>hiW) return null;
@@ -1627,9 +1639,12 @@ async function scatterArea(m){
   const rng=mulberry32((p.seed|0)||1), reg=regionWorld(m);
   const msh=regionShape(m), poly=(msh.shape==='POLY')?msh.body:null; // POLY は候補を bbox(reg)で生成→多角形内に厳密収容（凹対応）
   const exclude=plan.entries.filter(e=>!isGroupParent(e) && !enclosesRegion(e,reg)).map(reservedRegion).filter(Boolean);   // area（randomarea/childplan）同士は衝突除外
-  const myLayer=areaLayer(m); // 自分より layer が高い area の領域は配置禁止ゾーン（重なり部分には置かない）。POLY は bbox 近似。
+  const myLayer=areaLayer(m); // 自分より layer が高い area の領域は配置禁止ゾーン（重なり部分には置かない）。実形で判定（POLY=多角形そのもの・円=円・矩形=bboxで実形一致）。
   const blockAreas=plan.entries.filter(e=>isGroupParent(e) && e.id!==id && areaLayer(e)>myLayer)
-    .map(e=>{ const r=regionWorld(e); return r.shape==='RECT'?{kind:'rect',d0:r.d0,d1:r.d1,w0:r.w0,w1:r.w1}:{kind:'circle',cd:r.cd,cw:r.cw,r:r.r}; });
+    .map(e=>{ const sh=regionShape(e);
+      if(sh.shape==='POLY') return {kind:'poly', pts:sh.body};
+      if(sh.shape==='CIRCLE') return {kind:'circle', cd:sh.center.d, cw:sh.center.w, r:sh.r};
+      const ds=sh.body.map(p=>p.d), ws=sh.body.map(p=>p.w); return {kind:'rect', d0:Math.min(...ds),d1:Math.max(...ds),w0:Math.min(...ws),w1:Math.max(...ws)}; });
   const tmpl=rollParams(bt,src,rng); // footprint サイズ場は全子固定
   const sizeFields=footprintSizeFields(bt, Object.assign({}, defaultsOf(bt), tmpl));
   const fc=p.facing||(p.rotate===false?'front':'random');
@@ -1665,7 +1680,7 @@ async function scatterArea(m){
       if(poly ? !childInPoly(poly,child) : !regionContains(reg,child)) return null;
       const rr=reservedRegion(child); if(!rr) return null;
       if(exclude.some(x=>regOverlap(inflate(rr,gap),x)) || placed.some(x=>regOverlap(inflate(rr,gap),x))) return null;
-      if(blockAreas.some(x=>regOverlap(rr,x))) return null; // 自分より高 layer の area と重なる位置には置かない
+      if(blockAreas.some(x=>blockHit(rr,x))) return null; // 自分より高 layer の area と重なる位置には置かない（実形判定）
       return {child, rr, score:boundaryScore(toBBox(rr), reg)};
     };
     while(made<cap && cand<CANDCAP){ // phase0=辺/角寄せで詰め→詰まらなくなったら phase1=一様でgap埋め
