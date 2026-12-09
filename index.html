@@ -415,7 +415,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.34';
+const APP_VERSION='2.35';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -2362,7 +2362,7 @@ function boot(){
   $('#ver').onclick=()=>$('#vmodal').classList.add('on');
   $('#vmodal').onclick=e=>{if(e.target.id==='vmodal')$('#vmodal').classList.remove('on');};
   $('#presetmodal').onclick=e=>{if(e.target.id==='presetmodal')$('#presetmodal').classList.remove('on');};
-  $('#p-export').onclick=exportAllPresets; $('#p-import').onclick=importPresetsPrompt; // 書出/取込（モーダル右上・静的）
+  $('#p-export').onclick=()=>exportAllPresets(); $('#p-import').onclick=()=>importPresetsPrompt();   // 引数にクリックイベントを渡さない（exportAllPresets(fname) の初期名になってしまう） // 書出/取込（モーダル右上・静的）
   $('#p-help').onclick=()=>$('#phelpmodal').classList.add('on'); // 使い方（はてな）
   $('#phelpmodal').onclick=e=>{if(e.target.id==='phelpmodal')$('#phelpmodal').classList.remove('on');};
   $('#blockpick').onclick=e=>{if(e.target.id==='blockpick')$('#blockpick').classList.remove('on');}; // 暗部タップで閉じる
