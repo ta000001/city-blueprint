@@ -122,6 +122,7 @@ textarea{width:100%;height:46vh;resize:vertical;background:#0C1214;color:var(--c
 #savemodal .m,#loadmodal .m{width:min(460px,92%)}
 .ldrow{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:14px}
 .ldrow:last-child{margin-bottom:0}
+.svall{border-top:1px solid var(--rule);padding-top:14px}
 .ldrow button{flex:none;min-width:88px}
 .ldfn{flex:1;min-width:0;font-size:11px;color:var(--brass);font-family:ui-monospace,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid var(--rule);padding:6px 2px;letter-spacing:.02em}
 .ldfn:empty::after{content:'\00a0'}
@@ -318,6 +319,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
   <div class="ldrow"><button id="sv-plan">plan</button><span class="fnwrap"><input id="sv-plan-name" aria-label="plan の名前" autocomplete="off"><span class="ext">.json</span></span></div>
   <div class="ldrow"><button id="sv-land">landform</button><span class="fnwrap"><input id="sv-land-name" aria-label="landform の名前" autocomplete="off"><span class="ext">.json</span></span></div>
   <div class="ldrow"><button id="sv-preset">preset</button><span class="fnwrap"><input id="sv-preset-name" aria-label="preset の名前" autocomplete="off"><span class="ext">.json</span></span></div>
+  <div class="ldrow svall"><button id="sv-all" style="flex:1">一括保存（plan + landform + preset）</button></div>
 </div></div>
 <div class="modal" id="loadmodal"><div class="m"><h3>読み込み</h3>
   <div class="ldrow"><button id="ld-plan">plan</button><span class="ldfn" id="fn-plan"></span></div>
@@ -414,7 +416,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.36';
+const APP_VERSION='2.37';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1811,6 +1813,26 @@ const fnameOf=(id, def)=>{ const v=(($(id)||{}).value||'').trim().replace(/\.jso
 function openSaveModal(){ $('#sv-plan-name').value=planName; $('#sv-land-name').value=plan.landform||(planName+'_land');
   const pf=FILES.preset&&!FILES.preset.includes(', ')?FILES.preset.replace(/\.json$/i,''):'';   // preset も「現在のファイル」＝最後に保存/読込した名前（一時保存済み・複数取込時は既定名）
   $('#sv-preset-name').value=pf||'user_presets'; $('#savemodal').classList.add('on'); }
+async function saveAll(){   // plan + landform + preset を一括保存（mc-blueprint と同じ：フォルダ設定済みは名前欄の名前で同名上書き、残りは共有シート／順にダウンロード）
+  const items=[];
+  if(landSyncGrid()){ const nm=fnameOf('#sv-land-name', planName+'_land'); plan.landform=nm; persist();   // 同時保存の plan がこの地形を参照するよう先に付ける
+    items.push({kind:'landform', name:nm, text:buildLandJson(), dir:LDIR||DIR}); }                       // footprint 無し＝地形なしは省略
+  items.unshift({kind:'plan', name:fnameOf('#sv-plan-name', planName), text:buildPlanJson(), dir:DIR});
+  if(hasUserPresets()) items.push({kind:'preset', name:fnameOf('#sv-preset-name', 'user_presets'), text:presetsJsonText(), dir:PDIR});   // プリセット無しは省略
+  const done=(it)=>{ if(it.kind==='plan'){ setPlanName(it.name); libPut(it.name+'.json', it.text); } savedAs(it.kind, it.name+'.json'); };
+  const dl=[];
+  for(const it of items){
+    if(it.dir){ try{ if(await ensurePerm(it.dir)){ const fh=await it.dir.getFileHandle(it.name+'.json',{create:true}); const w=await fh.createWritable(); await w.write(it.text); await w.close(); done(it); continue; } }catch(_){ } }
+    dl.push(it);
+  }
+  if(!dl.length){ status('一括保存しました（'+items.length+'ファイル）'); return; }
+  try{   // ダウンロード端末：Web Share で複数ファイルをまとめて（iOS→共有シート→「ファイルに保存」）
+    const files=dl.map(it=>new File([it.text], it.name+'.json', {type:'application/json'}));
+    if(navigator.canShare && navigator.canShare({files})){ await navigator.share({files, title:'city-blueprint'}); dl.forEach(done); status('共有シートから保存してください（'+dl.length+'ファイル）'); return; }
+  }catch(err){ if(err && err.name==='AbortError'){ status('保存をキャンセルしました'); return; } }
+  for(let i=0;i<dl.length;i++){ downloadFile(dl[i].text, dl[i].name+'.json'); done(dl[i]); if(i<dl.length-1) await new Promise(r=>setTimeout(r,800)); }   // フォールバック：順にダウンロード（間隔を空ける）
+  status('一括保存しました（'+dl.length+'ファイル・ダウンロード）');
+}
 let planName='plan'; // ⑧ 保存時のファイル名（押下時にpromptの既定値、入力値を記憶）＝読み込んだファイル名。地形の idb キー(landKey)にも使う
 const PN_KEY='city-blueprint:planName';
 function setPlanName(n){ planName=n; try{ localStorage.setItem(PN_KEY, n); }catch(_){} }   // 一時保存（再読込で復元＝地形キーもずれない）
@@ -1957,8 +1979,10 @@ function savePreset(e,t,name){ name=(name||'').trim();
   if(r!==true){ delete USER_PRESETS[t][name]; pmsg('保存失敗：端末に保存できません（'+errText(r)+'）',1); return; } // localStorage失敗（容量/プライベート等）を明示
   pmsg('保存しました：'+name+'（'+Object.keys(def).length+'項目）'); renderTParams(); }
 // 全ユーザープリセットを1ファイルに書き出す（master presets.json と同形式 {version,presets:{type:{name:def}}}）
-async function exportAllPresets(fname){ const has=Object.keys(USER_PRESETS).some(t=>Object.keys(USER_PRESETS[t]||{}).length); if(!has){ pmsg('書出不可：ユーザープリセットがありません',1); return; }
-  const text=JSON.stringify({version:APP_VERSION, presets:USER_PRESETS},null,2);
+const hasUserPresets=()=>Object.keys(USER_PRESETS).some(t=>Object.keys(USER_PRESETS[t]||{}).length);
+const presetsJsonText=()=>JSON.stringify({version:APP_VERSION, presets:USER_PRESETS},null,2);
+async function exportAllPresets(fname){ if(!hasUserPresets()){ pmsg('書出不可：ユーザープリセットがありません',1); return; }
+  const text=presetsJsonText();
   if(window.showSaveFilePicker){ // 対応環境：保存先ファイルを指定して保存（設定した preset フォルダを初期表示）
     try{ const opts={suggestedName:(fname||'user_presets')+'.json', types:[{description:'JSON',accept:{'application/json':['.json']}}], id:'cb-presets'}; if(PDIR) opts.startIn=PDIR; const h=await window.showSaveFilePicker(opts); const w=await h.createWritable(); await w.write(text); await w.close(); savedAs('preset', h.name); pmsg('書き出しました：'+h.name); }
     catch(err){ if(err&&err.name!=='AbortError') pmsg('書出失敗：'+errText(err),1); } return;
@@ -2337,6 +2361,7 @@ function boot(){
   $('#sv-plan').onclick=async(ev)=>{ const b=ev.currentTarget; if(await savePlanPicker(fnameOf('#sv-plan-name', planName))) flashBtn(b); };
   $('#sv-land').onclick=async(ev)=>{ const b=ev.currentTarget; if(await saveLandPicker(fnameOf('#sv-land-name', planName+'_land'))) flashBtn(b); };
   $('#sv-preset').onclick=()=>exportAllPresets(fnameOf('#sv-preset-name', 'user_presets'));
+  $('#sv-all').onclick=saveAll;
   $('#ld-plan').onclick=openPlanPicker; $('#ld-land').onclick=openLandPicker; $('#ld-preset').onclick=importPresetsPrompt;
   renderLoaded();
   $('#open').onclick=()=>$('#loadmodal').classList.add('on');   // 読込モーダル
