@@ -368,12 +368,12 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 <p class="muted">置ける場所が無くなったら自動で打ち切り。個数は randomarea 側の「countMin〜countMax（0=詰める）」で制御します。</p>
 </div></div></div>
 <div class="modal" id="dirhelp"><div class="m"><h3>保存先/読込フォルダ（plan）</h3><div class="hbody">
-<p>plan の「保存」「開く」で使うフォルダです。設定すると「保存」がこのフォルダに直接書き込み、「開く」もここから選べます。<b>未設定</b>ならダウンロード／ファイル選択になります。</p>
+<p>plan の保存・読み込み（右上アイコン→plan 行）で最初に開くフォルダです。<b>未設定</b>ならダウンロード／ファイル選択になります。</p>
 <p class="muted">mod の <b>data/.../transaction/plan/</b> を選ぶと、保存した plan.json をそのまま mod で読めます。</p>
 <p class="muted">この端末（iOS 等）が File System Access 非対応の場合は使えません（保存はダウンロード）。</p>
 </div></div></div>
-<div class="modal" id="ldirhelp"><div class="m"><h3>保存先/読込フォルダ（plan_land）</h3><div class="hbody">
-<p>地形（<b>&lt;plan名&gt;_land.json</b>）の「保存」「開く」で最初に開くフォルダです。右上アイコンは land タブで地形の保存/読込に切り替わります。<b>未設定</b>なら plan フォルダ、無ければダウンロード／ファイル選択になります。</p>
+<div class="modal" id="ldirhelp"><div class="m"><h3>保存先/読込フォルダ（landform）</h3><div class="hbody">
+<p>地形（<b>&lt;plan名&gt;_land.json</b>）の保存・読み込み（右上アイコン→landform 行）で最初に開くフォルダです。<b>未設定</b>なら plan フォルダ、無ければダウンロード／ファイル選択になります。</p>
 <p class="muted">mod の <b>data/.../transaction/landform/</b> を選ぶと、保存した地形 JSON をそのまま mod で読めます。</p>
 <p class="muted">この端末（iOS 等）が File System Access 非対応の場合は使えません（保存はダウンロード）。</p>
 </div></div></div>
@@ -397,7 +397,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 <p><b>④ の作り方（area→生成）</b>：地形の高さは <b>plan の area</b> で決めます。area に <b>layer</b>（0＝地形に使わない／正＝使う・大きいほど後がち＝上）と <b>高さh</b> を設定し、配置タブと同じ操作で<b>移動・リサイズ</b>できます（land タブからも編集可）。area の<b>形状は 四角／丸／多角形</b>（多角形は各頂点をドラッグで変形・「頂点＋/−」で増減）。<b>layer が1以上</b>の area を種にして <b>「生成」</b>を押すと、高さマップを作ります。<b>傾斜距離・ぼかしは area ごと</b>に設定します（layer を1以上にすると area のパラメータ欄に出ます）。<b>「傾斜距離」</b>（ブロック）＝その area の高さが <b>0 へ直線的に減衰するまでの距離</b>。<b>長くするほど緩やかな傾斜</b>になり、その距離より外は 0（area の無い所＝ヒートマップ上は透明）のままです。<b>「ぼかし」</b>＝生成後にその area 周りの斜面を平均化する回数で、<b>大きいほど継ぎ目や境界が自然</b>になります（area 本体の高さは固定／上げすぎると地形が広がります）。<b>スライダー表示の有無・上限・既定値は ⚙各種設定</b>で変更できます。<b>重なった場合は layer の高い方を上に合成</b>し、上 layer の傾斜は 0 ではなく<b>下 layer の高さへ降りて接続</b>します（2段の高低差に傾斜がつく・くぼみ/谷も作れます）。</p>
 <p><b>layer（重なり）＝上の layer ほど優先（後がち＝上書き）</b>。各範囲は layer（色：下=青→上=赤）で、枠の近くに <b>L番号・高さh</b> を表示。選択中の <b>layer↑/↓</b> で順序を入れ替え（低い高さを上 layer にすればくぼみ・谷も作れる）。輪郭（多角形）は今後追加予定。</p>
 <p><b>範囲</b>＝plan.footprint の d/w。<b>footprint が未設定だと地形は作成できません</b>（配置タブで設定してください）。</p>
-<p><b>保存／開く</b>は画面右上のアイコン（land タブでは地形用に切り替わります）。保存すると plan 側に <b>landform</b> 参照が付きます。<b>「この地形を plan に」</b>ボタンで参照の設定／解除を手動で切り替えられます（解除すると mod は整地をスキップ）。保存先は ⚙設定の <b>保存先/読込フォルダ（plan_land）</b> で指定できます。</p>
+<p><b>保存／読み込み</b>は画面右上のアイコン→モーダルの <b>landform</b> 行。保存すると plan 側に <b>landform</b> 参照が付きます。<b>「この地形を plan に」</b>ボタンで参照の設定／解除を手動で切り替えられます（解除すると mod は整地をスキップ）。保存先は ⚙設定の <b>保存先/読込フォルダ（plan_land）</b> で指定できます。</p>
 <p>mod：plan 建築の前に <b>landform builder</b> が各列を <b>[⑤..④]=⑥ 充填＋[④+1..①]=air 除去</b>で整地します（水系は今後）。</p>
 </div></div></div>
 <div class="modal" id="nesthelp"><div class="m"><h3>ツリー</h3><div class="hbody">
@@ -415,7 +415,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.33';
+const APP_VERSION='2.34';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1797,11 +1797,11 @@ async function libGet(name){ if(!name) return null; try{ return await idbGet(pla
 async function ensurePerm(h, mode){ const o={mode:mode||'readwrite'}; if(await h.queryPermission(o)==='granted') return true; return (await h.requestPermission(o))==='granted'; }
 let DIR=null;    // plan の保存＋plan参照の読込フォルダ
 let SDIR=null;   // structure 参照の読込フォルダ（読取専用・任意）
-let LDIR=null;   // plan_land（地形）の保存/読込フォルダ（任意）
+let LDIR=null;   // landform（地形）の保存/読込フォルダ（任意）
 const refDir=kind=>(kind==='structure'?SDIR:DIR);   // 参照 type 別の既定読込フォルダ
 async function pickDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-plan'}); DIR=h; try{await idbSet('dir_plan',h);}catch(_){} renderCfg(); status('保存先: '+h.name); }catch(_){} }
 async function pickStructDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'read',id:'cb-structure'}); SDIR=h; try{await idbSet('dir_structure',h);}catch(_){} renderCfg(); status('structure 読込先: '+h.name); }catch(_){} }
-async function pickLandDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-land'}); LDIR=h; try{await idbSet('dir_land',h);}catch(_){} renderCfg(); status('plan_land 保存/読込先: '+h.name); }catch(_){} }
+async function pickLandDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-land'}); LDIR=h; try{await idbSet('dir_land',h);}catch(_){} renderCfg(); status('landform 保存/読込先: '+h.name); }catch(_){} }
 const FILES_KEY='city-blueprint:files';
 let FILES={plan:null, landform:null, preset:null};   // 読み込んだファイル名（読込モーダルに表示・一時保存）
 function setLoaded(kind, name){ FILES[kind]=name; try{ localStorage.setItem(FILES_KEY, JSON.stringify(FILES)); }catch(_){} renderLoaded(); }
@@ -1997,7 +1997,7 @@ function importPlan(text){
 }
 
 /* ---------- wire ---------- */
-function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE==='land'); // 設定も選択中タブで使う項目だけ表示
+function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE==='land'); // パラメータ系は選択中タブの項目だけ表示（フォルダは常に全て）
   const secScatter='<div class="cfgsec"><div class="cfghead"><span class="cfglbl">散布（randomarea）の密度</span><span class="cfhdtools"><span class="qbtn" id="cfg-help-scatter" role="button" tabindex="0" title="説明">?</span><button class="cfgrst" id="cfg-rst-scatter" title="この項目を既定に戻す">⟳ 既定</button></span></div>'
     +'<div class="cfgfill">1配置あたりの候補数 <input type="number" id="cfg-scCand" value="'+SETTINGS.scCand+'"></div>'
     +'<div class="muted cfgval">多いほど角・辺に密着して<b>密</b>に詰まります（その分やや遅く）。既定 30。</div>'
@@ -2013,7 +2013,7 @@ function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE===
         ? ('<div class="cfgfill" style="font-size:12px;line-height:1.6">現在：<b>'+(DIR?(DIR.name+'/'):'未設定（保存はダウンロード）')+'</b></div><div class="cfgfoot"><button id="cfg-pickdir">フォルダを選択</button>'+(DIR?' <button id="cfg-cleardir">解除</button>':'')+'</div>')
         : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（保存はダウンロード／開くはファイル選択）</div>')
     +'</div>';
-  const secLDir='<div class="cfgsec"><div class="cfghead"><span class="cfglbl">保存先/読込フォルダ（plan_land）</span><span class="cfhdtools"><span class="qbtn" id="cfg-help-ldir" role="button" tabindex="0" title="説明">?</span></span></div>'
+  const secLDir='<div class="cfgsec"><div class="cfghead"><span class="cfglbl">保存先/読込フォルダ（landform）</span><span class="cfhdtools"><span class="qbtn" id="cfg-help-ldir" role="button" tabindex="0" title="説明">?</span></span></div>'
       +(FS_OK
         ? ('<div class="cfgfill" style="font-size:12px;line-height:1.6">現在：<b>'+(LDIR?(LDIR.name+'/'):'未設定（plan フォルダ／ダウンロード）')+'</b></div><div class="cfgfoot"><button id="cfg-pickldir">フォルダを選択</button>'+(LDIR?' <button id="cfg-clearldir">解除</button>':'')+'</div>')
         : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（地形の保存はダウンロード／開くはファイル選択）</div>')
@@ -2028,7 +2028,7 @@ function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE===
         ? ('<div class="cfgfill" style="font-size:12px;line-height:1.6">現在：<b>'+(PDIR?(PDIR.name+'/'):'未設定（端末内のみ）')+'</b></div><div class="cfgfoot"><button id="cfg-pickpdir">フォルダを選択</button>'+(PDIR?' <button id="cfg-clearpdir">解除</button>':'')+'</div>')
         : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（プリセットは端末内に保存・書出/取込は可）</div>')
     +'</div>';
-  b.innerHTML = landT ? (secTerr + secLDir) : (secScatter + secDir + secSDir + secPDir); // land=地形パラメータ＋plan_landフォルダ／plan=散布＋plan/structure/presetフォルダ。plan保存はplanタブのみ=plan(DIR)設定もplanタブのみ
+  b.innerHTML = (landT ? secTerr : secScatter) + secDir + secLDir + secPDir + secSDir;   // フォルダは保存/読込モーダルがタブ非依存なので常に全て（plan→landform→preset＝モーダル順、structure=参照用） // land=地形パラメータ＋plan_landフォルダ／plan=散布＋plan/structure/presetフォルダ。plan保存はplanタブのみ=plan(DIR)設定もplanタブのみ
   const bind=(key,min)=>{ const el=$('#cfg-'+key); if(el) el.oninput=()=>{ SETTINGS[key]=Math.max(min||0,Math.round(+el.value||0)); saveSettings(); }; };
   bind('scCand',1); bind('scTries',1);
   const reParams=()=>{ if(sel>=0 && Area.is(plan.entries[sel])) renderTParams(); }; // 地形パラメータ設定の変更をパラメータ欄へ反映
@@ -2043,7 +2043,7 @@ function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE===
   if($('#cfg-cleardir')) $('#cfg-cleardir').onclick=async()=>{ DIR=null; try{await idbSet('dir_plan',null);}catch(_){} renderCfg(); status('保存先フォルダを解除しました'); };
   if($('#cfg-help-ldir')) $('#cfg-help-ldir').onclick=()=>$('#ldirhelp').classList.add('on');
   if($('#cfg-pickldir')) $('#cfg-pickldir').onclick=()=>pickLandDir();
-  if($('#cfg-clearldir')) $('#cfg-clearldir').onclick=async()=>{ LDIR=null; try{await idbSet('dir_land',null);}catch(_){} renderCfg(); status('plan_land フォルダを解除しました'); };
+  if($('#cfg-clearldir')) $('#cfg-clearldir').onclick=async()=>{ LDIR=null; try{await idbSet('dir_land',null);}catch(_){} renderCfg(); status('landform フォルダを解除しました'); };
   if($('#cfg-help-sdir')) $('#cfg-help-sdir').onclick=()=>$('#sdirhelp').classList.add('on');
   if($('#cfg-pickstructdir')) $('#cfg-pickstructdir').onclick=()=>pickStructDir();
   if($('#cfg-clearstructdir')) $('#cfg-clearstructdir').onclick=async()=>{ SDIR=null; try{await idbSet('dir_structure',null);}catch(_){} renderCfg(); status('structure 読込フォルダを解除しました'); };
@@ -2339,7 +2339,7 @@ function boot(){
   $('#sv-land').onclick=async(ev)=>{ const b=ev.currentTarget; if(await saveLandPicker(fnameOf('#sv-land-name', planName+'_land'))) flashBtn(b); };
   $('#sv-preset').onclick=()=>exportAllPresets(fnameOf('#sv-preset-name', 'user_presets'));
   $('#ld-plan').onclick=openPlanPicker; $('#ld-land').onclick=openLandPicker; $('#ld-preset').onclick=importPresetsPrompt;
-  renderLoaded(); // タブ連動：land=地形を保存／plan=plan を保存
+  renderLoaded();
   $('#open').onclick=()=>$('#loadmodal').classList.add('on');   // 読込モーダル
   async function openPlanPicker(){
     if(FS_OK){
@@ -2521,7 +2521,7 @@ loadData().then(()=>{ $('#addtype').innerHTML=allTypes().map(t=>'<option>'+t+'</
 if(FS_OK) idbGet('dir_plan').then(h=>{ if(h) DIR=h; }).catch(()=>{}); // 保存先は⚙設定モーダルで表示/変更
 if(FS_OK) idbGet('dir_structure').then(h=>{ if(h) SDIR=h; }).catch(()=>{}); // structure 参照の読込先（⚙設定で指定）
 if(FS_OK) idbGet('dir_presets').then(async h=>{ if(h){ PDIR=h; await loadPresetFile(); if(sel>=0) renderTParams(); } }).catch(()=>{}); // preset同期フォルダ
-if(FS_OK) idbGet('dir_land').then(h=>{ if(h) LDIR=h; }).catch(()=>{}); // plan_land（地形）の保存/読込フォルダ
+if(FS_OK) idbGet('dir_land').then(h=>{ if(h) LDIR=h; }).catch(()=>{}); // landform（地形）の保存/読込フォルダ
 loadUserPresets(); // 端末(localStorage)からユーザープリセットを復元
 if('serviceWorker' in navigator){
   // 新しいSWが制御を奪ったら1度だけ自動リロード（更新を確実に反映。iOSのウォーム復帰対策）
