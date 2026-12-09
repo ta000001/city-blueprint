@@ -415,7 +415,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.32';
+const APP_VERSION='2.33';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1810,7 +1810,8 @@ function savedAs(kind, fname){ setLoaded(kind, fname);   // 保存したファ�
 function renderLoaded(){ for(const k in FILES){ const el=$('#fn-'+k); if(el) el.textContent=FILES[k]||''; } }
 const fnameOf=(id, def)=>{ const v=(($(id)||{}).value||'').trim().replace(/\.json$/i,'').replace(/[\/\\:*?"<>|]+/g,'_'); return v||def; };   // 保存モーダルの名前欄（.json 抜き）
 function openSaveModal(){ $('#sv-plan-name').value=planName; $('#sv-land-name').value=plan.landform||(planName+'_land');
-  if(!$('#sv-preset-name').value) $('#sv-preset-name').value='user_presets'; $('#savemodal').classList.add('on'); }
+  const pf=FILES.preset&&!FILES.preset.includes(', ')?FILES.preset.replace(/\.json$/i,''):'';   // preset も「現在のファイル」＝最後に保存/読込した名前（一時保存済み・複数取込時は既定名）
+  $('#sv-preset-name').value=pf||'user_presets'; $('#savemodal').classList.add('on'); }
 let planName='plan'; // ⑧ 保存時のファイル名（押下時にpromptの既定値、入力値を記憶）＝読み込んだファイル名。地形の idb キー(landKey)にも使う
 const PN_KEY='city-blueprint:planName';
 function setPlanName(n){ planName=n; try{ localStorage.setItem(PN_KEY, n); }catch(_){} }   // 一時保存（再読込で復元＝地形キーもずれない）
