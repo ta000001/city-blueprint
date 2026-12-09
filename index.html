@@ -416,7 +416,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.37';
+const APP_VERSION='2.38';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1783,6 +1783,7 @@ function wireRandomButtons(e){ const p=e.params;   // random 能力の area 専�
 
 /* ---------- 保存先（File System Access API + IndexedDB）: mc-blueprint から流用 ---------- */
 const FS_OK=!!(window.showDirectoryPicker);
+const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);   // iPhone/iPad（iPadOS は Mac を名乗るのでタッチで判定）
 let _dbP=null;   // DB接続は1本に共有（毎回 open する作りは遅く・読書の競合で不安定になるため）
 function openDb(){ return _dbP||(_dbP=new Promise((res,rej)=>{ const r=indexedDB.open('cb',1);
   r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
@@ -1813,7 +1814,7 @@ const fnameOf=(id, def)=>{ const v=(($(id)||{}).value||'').trim().replace(/\.jso
 function openSaveModal(){ $('#sv-plan-name').value=planName; $('#sv-land-name').value=plan.landform||(planName+'_land');
   const pf=FILES.preset&&!FILES.preset.includes(', ')?FILES.preset.replace(/\.json$/i,''):'';   // preset も「現在のファイル」＝最後に保存/読込した名前（一時保存済み・複数取込時は既定名）
   $('#sv-preset-name').value=pf||'user_presets'; $('#savemodal').classList.add('on'); }
-async function saveAll(){   // plan + landform + preset を一括保存（mc-blueprint と同じ：フォルダ設定済みは名前欄の名前で同名上書き、残りは共有シート／順にダウンロード）
+async function saveAll(){ if(IS_IOS) return;   // plan + landform + preset を一括保存（mc-blueprint と同じ：フォルダ設定済みは名前欄の名前で同名上書き、残りは共有シート／順にダウンロード）
   const items=[];
   if(landSyncGrid()){ const nm=fnameOf('#sv-land-name', planName+'_land'); plan.landform=nm; persist();   // 同時保存の plan がこの地形を参照するよう先に付ける
     items.push({kind:'landform', name:nm, text:buildLandJson(), dir:LDIR||DIR}); }                       // footprint 無し＝地形なしは省略
@@ -2362,6 +2363,7 @@ function boot(){
   $('#sv-land').onclick=async(ev)=>{ const b=ev.currentTarget; if(await saveLandPicker(fnameOf('#sv-land-name', planName+'_land'))) flashBtn(b); };
   $('#sv-preset').onclick=()=>exportAllPresets(fnameOf('#sv-preset-name', 'user_presets'));
   $('#sv-all').onclick=saveAll;
+  if(IS_IOS) $('#sv-all').closest('.ldrow').style.display='none';   // iOS は共有シート保存で同名が別名になる（上書き不可）
   $('#ld-plan').onclick=openPlanPicker; $('#ld-land').onclick=openLandPicker; $('#ld-preset').onclick=importPresetsPrompt;
   renderLoaded();
   $('#open').onclick=()=>$('#loadmodal').classList.add('on');   // 読込モーダル
