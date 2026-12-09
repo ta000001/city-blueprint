@@ -325,15 +325,14 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
   <div class="ldrow"><button id="ld-preset">preset</button><span class="ldfn" id="fn-preset"></span></div>
 </div></div>
 <div class="modal" id="vmodal"><div class="m"><h3>version</h3><div class="vsub">plan.json editor</div><div id="vbody"></div></div></div>
-<div class="modal" id="presetmodal"><div class="m"><div class="mhead"><h3>プリセット設定</h3><span class="mtools"><span class="qbtn" id="p-help" role="button" tabindex="0" title="使い方" aria-label="使い方">?</span><span class="icobtn" id="p-export" role="button" tabindex="0" title="全ユーザープリセットを1ファイルに書き出す" aria-label="書き出し"><svg viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 20h14"/></svg></span><span class="icobtn" id="p-import" role="button" tabindex="0" title="ファイルから取り込む" aria-label="取り込み"><svg viewBox="0 0 24 24"><path d="M12 20V9"/><path d="M8 13l4-4 4 4"/><path d="M5 4h14"/></svg></span></span></div><div id="pmbody"></div><div id="pmsg" class="pmsg"></div></div></div>
+<div class="modal" id="presetmodal"><div class="m"><div class="mhead"><h3>プリセット設定</h3><span class="mtools"><span class="qbtn" id="p-help" role="button" tabindex="0" title="使い方" aria-label="使い方">?</span></span></div><div id="pmbody"></div><div id="pmsg" class="pmsg"></div></div></div>
 <div class="modal" id="blockpick"><div class="m wide"><div class="mhead"><h3>ブロックを選択</h3></div><input id="bp-search" placeholder="物理名 / 和名 で検索" autocomplete="off" spellcheck="false"><button type="button" class="filttog" id="bp-filttog" aria-expanded="false">絞り込み・並び替え ▸</button><div class="filtwrap" id="bp-filts"><select id="bp-form" aria-label="form で絞り込み"></select><select id="bp-light" aria-label="光源で絞り込み"><option value="all">光源: すべて</option><option value="light">光源のみ</option><option value="dark">非光源のみ</option></select><select id="bp-sort" aria-label="並び替え"><option value="form">並び: FORM(既定)</option><option value="prefix">並び: prefix</option><option value="suffix">並び: suffix</option></select></div><div id="bp-list" class="bplist"></div></div></div>
 <div class="modal" id="phelpmodal"><div class="m"><h3>プリセットの使い方</h3><div class="hbody">
 <p><b>適用</b>：そのプリセットを現在のエントリに反映します。</p>
 <p><b>内蔵（橙色）</b>：DEFAULTS など標準プリセット。変更・削除はできません。</p>
 <p><b>保存</b>：名前を入れて保存すると、<b>fix した項目のうち DEFAULTS と異なる差分だけ</b>がユーザープリセットとして端末に保存されます（固定したい項目は先に fix）。</p>
 <p><b>削除</b>：ユーザープリセットのみ削除できます。</p>
-<p><b>↓ 書出</b>：全ユーザープリセットを1ファイルに書き出します（ファイル名を指定可）。</p>
-<p><b>↑ 取込</b>：ファイルから取り込みます（集約ファイル／個別ファイルどちらも可）。</p>
+<p><b>ファイル保存／読み込み</b>：画面右上の保存・読み込みアイコン→モーダルの <b>preset</b> 行。保存は全ユーザープリセットを1ファイルに、読み込みは集約ファイル／個別ファイルどちらも可。</p>
 <p class="muted">画面の外（暗い部分）をタップで閉じます。</p>
 </div></div></div>
 <div class="modal" id="cfgmodal"><div class="m"><h3>各種設定</h3><div id="cfgbody"></div></div></div>
@@ -384,7 +383,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 <div class="modal" id="pdirhelp"><div class="m"><h3>保存先/読込フォルダ（preset）</h3><div class="hbody">
 <p>ユーザープリセットは常に端末内に保存されますが、このフォルダを設定すると <b>user_presets.json</b> を保存/削除/取込のたび自動で書き出し、起動時に読み込みます。端末間の共有/バックアップ向け。</p>
-<p class="muted">非対応端末（iOS 等）では使えません（端末内保存＋書出/取込アイコンで対応）。</p>
+<p class="muted">非対応端末（iOS 等）では使えません（端末内保存＋保存・読み込みモーダルの preset 行で対応）。</p>
 </div></div></div>
 <div class="modal" id="refhelp"><div class="m"><h3>参照（plan / structure）</h3><div class="hbody">
 <p><b>plan / structure</b> は子ファイルを参照する type です。タップで子ファイルを選ぶと、名前と <b>footprint</b>（外形）を読み込みます（footprint は mod では無視され、アプリ表示と親側の領域計算にだけ使われます）。</p>
@@ -415,7 +414,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.35';
+const APP_VERSION='2.36';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -2026,7 +2025,7 @@ function renderCfg(){ const b=$('#cfgbody'); if(!b) return; const landT=(MODE===
   const secPDir='<div class="cfgsec"><div class="cfghead"><span class="cfglbl">保存先/読込フォルダ（preset）</span><span class="cfhdtools"><span class="qbtn" id="cfg-help-pdir" role="button" tabindex="0" title="説明">?</span></span></div>'
       +(FS_OK
         ? ('<div class="cfgfill" style="font-size:12px;line-height:1.6">現在：<b>'+(PDIR?(PDIR.name+'/'):'未設定（端末内のみ）')+'</b></div><div class="cfgfoot"><button id="cfg-pickpdir">フォルダを選択</button>'+(PDIR?' <button id="cfg-clearpdir">解除</button>':'')+'</div>')
-        : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（プリセットは端末内に保存・書出/取込は可）</div>')
+        : '<div class="muted" style="font-size:11px">この端末はフォルダ保存に非対応（プリセットは端末内に保存・ファイル化は保存/読み込みモーダルの preset 行）</div>')
     +'</div>';
   b.innerHTML = (landT ? secTerr : secScatter) + secDir + secLDir + secPDir + secSDir;   // フォルダは保存/読込モーダルがタブ非依存なので常に全て（plan→landform→preset＝モーダル順、structure=参照用） // land=地形パラメータ＋plan_landフォルダ／plan=散布＋plan/structure/presetフォルダ。plan保存はplanタブのみ=plan(DIR)設定もplanタブのみ
   const bind=(key,min)=>{ const el=$('#cfg-'+key); if(el) el.oninput=()=>{ SETTINGS[key]=Math.max(min||0,Math.round(+el.value||0)); saveSettings(); }; };
@@ -2362,7 +2361,6 @@ function boot(){
   $('#ver').onclick=()=>$('#vmodal').classList.add('on');
   $('#vmodal').onclick=e=>{if(e.target.id==='vmodal')$('#vmodal').classList.remove('on');};
   $('#presetmodal').onclick=e=>{if(e.target.id==='presetmodal')$('#presetmodal').classList.remove('on');};
-  $('#p-export').onclick=()=>exportAllPresets(); $('#p-import').onclick=()=>importPresetsPrompt();   // 引数にクリックイベントを渡さない（exportAllPresets(fname) の初期名になってしまう） // 書出/取込（モーダル右上・静的）
   $('#p-help').onclick=()=>$('#phelpmodal').classList.add('on'); // 使い方（はてな）
   $('#phelpmodal').onclick=e=>{if(e.target.id==='phelpmodal')$('#phelpmodal').classList.remove('on');};
   $('#blockpick').onclick=e=>{if(e.target.id==='blockpick')$('#blockpick').classList.remove('on');}; // 暗部タップで閉じる
