@@ -322,9 +322,9 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
   <div class="ldrow svall"><button id="sv-all" style="flex:1">一括保存（plan + landform + preset）</button></div>
 </div></div>
 <div class="modal" id="loadmodal"><div class="m"><h3>読み込み</h3>
-  <div class="ldrow"><button id="ld-plan">plan</button><span class="ldfn" id="fn-plan"></span></div>
-  <div class="ldrow"><button id="ld-land">landform</button><span class="ldfn" id="fn-landform"></span></div>
-  <div class="ldrow"><button id="ld-preset">preset</button><span class="ldfn" id="fn-preset"></span></div>
+  <div class="ldrow"><button id="ld-plan">plan</button><button id="new-plan" class="ldnew" title="新規作成（空の plan で開始）">＋新規</button><span class="ldfn" id="fn-plan"></span></div>
+  <div class="ldrow"><button id="ld-land">landform</button><button id="new-land" class="ldnew" title="新規作成（空の地形で開始）">＋新規</button><span class="ldfn" id="fn-landform"></span></div>
+  <div class="ldrow"><button id="ld-preset">preset</button><button id="new-preset" class="ldnew" title="新規作成（ユーザープリセットをクリア）">＋新規</button><span class="ldfn" id="fn-preset"></span></div>
 </div></div>
 <div class="modal" id="fithmodal"><div class="m"><h3>地形に合わせる</h3>
   <p class="muted" id="fith-sub" style="font-size:12px"></p>
@@ -422,7 +422,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.46';
+const APP_VERSION='2.47';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -2384,6 +2384,10 @@ function applyLandJson(text){ try{ const o=JSON.parse(text), l=landDef();
     selOne(-1); landSyncGrid(); landPersistNow(); renderLandCtrl(); render(); status('地形を読込しました');
   }catch(err){ status('地形JSONを読めません: '+((err&&err.message)||err)); } }
 function loadedLandName(name){ const nm=(name||'').replace(/\.json$/i,''); if(nm){ plan.landform=nm; persist(); } setLoaded('landform', name); } // 読込した地形名を保存側(plan.landform=#sv-land-name の既定)にも反映（保存と対称）
+// 読込モーダル各行の「新規作成」＝空にリセット＋読込ファイル名クリア（確認なし・status 通知・plan/land は Undo 可）。
+function newPlan(){ snapshot(); plan={entries:[]}; setPlanName('plan'); setLoaded('plan',''); setLoaded('landform',''); land=landDef(); selOne(-1); persist(); landPersistNow(); renderEntries(); renderEditor(); if(MODE==='land') renderLandCtrl(); render(); fitCam(); $('#loadmodal').classList.remove('on'); status('新規 plan を作成しました（空の plan・Undo可）'); }
+function newLand(){ snapshotLand(); land=landDef(); delete plan.landform; setLoaded('landform',''); landPersistNow(); persist(); if(MODE==='land') renderLandCtrl(); render(); $('#loadmodal').classList.remove('on'); status('新規 landform を作成しました（空の地形・Undo可）'); }
+function newPreset(){ USER_PRESETS={}; const r=saveUserPresets(); setLoaded('preset',''); renderTParams(); $('#loadmodal').classList.remove('on'); status(r===true?'新規 preset を作成しました（ユーザープリセットをクリア）':'preset クリアの保存に失敗: '+errText(r)); }
 async function openLandPicker(){ if(window.showOpenFilePicker){ try{ const opts={types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; pickerStart(opts,LDIR||DIR); const [h]=await window.showOpenFilePicker(opts); pickerUsed(opts.id); applyLandJson(await (await h.getFile()).text()); loadedLandName(h.name); }catch(err){ if(err&&err.name!=='AbortError') status('開けません'); } return; }
   const inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(f){ applyLandJson(await f.text()); loadedLandName(f.name); } }; inp.click(); }
 
@@ -2412,6 +2416,7 @@ function boot(){
   $('#sv-all').onclick=saveAll;
   if(IS_IOS) $('#sv-all').closest('.ldrow').style.display='none';   // iOS は共有シート保存で同名が別名になる（上書き不可）
   $('#ld-plan').onclick=openPlanPicker; $('#ld-land').onclick=openLandPicker; $('#ld-preset').onclick=importPresetsPrompt;
+  $('#new-plan').onclick=newPlan; $('#new-land').onclick=newLand; $('#new-preset').onclick=newPreset; // 読込モーダル各行の新規作成（空にリセット）
   renderLoaded();
   $('#open').onclick=()=>$('#loadmodal').classList.add('on');   // 読込モーダル
   async function openPlanPicker(){
