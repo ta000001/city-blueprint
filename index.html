@@ -326,6 +326,12 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
   <div class="ldrow"><button id="ld-land">landform</button><span class="ldfn" id="fn-landform"></span></div>
   <div class="ldrow"><button id="ld-preset">preset</button><span class="ldfn" id="fn-preset"></span></div>
 </div></div>
+<div class="modal" id="fithmodal"><div class="m"><h3>地形に合わせる</h3>
+  <p class="muted" id="fith-sub" style="font-size:12px"></p>
+  <div class="ldrow"><button id="fith-max" style="flex:1"></button></div>
+  <div class="ldrow"><button id="fith-mid" style="flex:1"></button></div>
+  <div class="ldrow"><button id="fith-min" style="flex:1"></button></div>
+</div></div>
 <div class="modal" id="vmodal"><div class="m"><h3>version</h3><div class="vsub">plan.json editor</div><div id="vbody"></div></div></div>
 <div class="modal" id="presetmodal"><div class="m"><div class="mhead"><h3>プリセット設定</h3><span class="mtools"><span class="qbtn" id="p-help" role="button" tabindex="0" title="使い方" aria-label="使い方">?</span></span></div><div id="pmbody"></div><div id="pmsg" class="pmsg"></div></div></div>
 <div class="modal" id="blockpick"><div class="m wide"><div class="mhead"><h3>ブロックを選択</h3></div><input id="bp-search" placeholder="物理名 / 和名 で検索" autocomplete="off" spellcheck="false"><button type="button" class="filttog" id="bp-filttog" aria-expanded="false">絞り込み・並び替え ▸</button><div class="filtwrap" id="bp-filts"><select id="bp-form" aria-label="form で絞り込み"></select><select id="bp-light" aria-label="光源で絞り込み"><option value="all">光源: すべて</option><option value="light">光源のみ</option><option value="dark">非光源のみ</option></select><select id="bp-sort" aria-label="並び替え"><option value="form">並び: FORM(既定)</option><option value="prefix">並び: prefix</option><option value="suffix">並び: suffix</option></select></div><div id="bp-list" class="bplist"></div></div></div>
@@ -416,7 +422,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.43';
+const APP_VERSION='2.44';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -856,7 +862,7 @@ function renderEditor(){
   const e=plan.entries[sel], rp=e.relPos||(e.relPos={d:0,h:0,w:0});
   // 行 descriptor（key, エディタHTML）。基本も1つの共通テンプレで生成（固定+結果値+fix無効）
   const rows=[
-    ['relPos', 'd<input type="number" id="e-d" value="'+(rp.d||0)+'">h<input type="number" id="e-h" value="'+(rp.h||0)+'">w<input type="number" id="e-w" value="'+(rp.w||0)+'">'+(Area.is(e)?('<button type="button" id="area-uh"'+(areaNeedUnify(e)?'':' disabled')+' title="直下の子建築物(building＝structure/builder。子エリア・孫は含まない)の h をこの area の h に揃える">子建築物の高さをここに合わせる</button>'):('<select id="e-fit" title="自エントリの footprint 内の地形高さに h を合わせる（最大/中間/最小）"><option value="">地形に合わせる…</option><option value="max">最大</option><option value="mid">中間</option><option value="min">最小</option></select>'))],
+    ['relPos', 'd<input type="number" id="e-d" value="'+(rp.d||0)+'">h<input type="number" id="e-h" value="'+(rp.h||0)+'">w<input type="number" id="e-w" value="'+(rp.w||0)+'">'+(Area.is(e)?('<button type="button" id="area-uh"'+(areaNeedUnify(e)?'':' disabled')+' title="直下の子建築物(building＝structure/builder。子エリア・孫は含まない)の h をこの area の h に揃える">子建築物の高さをここに合わせる</button>'):('<button type="button" id="e-fit" title="自エントリの footprint 内の地形高さ（最大/中間/最小）に h を合わせる">地形に合わせる…</button>'))],
     ['relDir', '<select id="e-dir">'+['FRONT','RIGHT','BACK','LEFT'].map(d=>'<option'+(e.relDir===d?' selected':'')+'>'+d+'</option>').join('')+'</select>']
   ];
   if(!Area.is(e)) rows.push(['group', groupSelectHtml(e)]); // group 行は非area のみ（area は専用エディタで nestable に応じ表示）
@@ -879,7 +885,7 @@ function renderEditor(){
     rp.h=nh; upd('relPos'); const ub=$('#area-uh'); if(ub) ub.disabled=!areaNeedUnify(e); render(); };
   $('#e-w').oninput=ev=>{rp.w=+ev.target.value||0; upd('relPos');};
   if($('#area-uh')) $('#area-uh').onclick=()=>{ snapshot(); const h=rp.h||0; let n=0; areaChildBuildings(sel).forEach(j=>{ const r=plan.entries[j].relPos||(plan.entries[j].relPos={d:0,h:0,w:0}); r.h=h; n++; }); persist(); renderEntries(); renderEditor(); render(); status('直下の子建築物 '+n+'件の h を '+h+' に合わせました'); }; // 直下の子建築物(building)のみ h を area の h に揃える（孫・子エリアは対象外）
-  if($('#e-fit')) $('#e-fit').onchange=ev=>{ const m=ev.target.value; ev.target.value=''; if(m) fitEntryH(e,m); }; // 地形に合わせる：最大/中間/最小を選択（幅節約で単一セレクト）
+  if($('#e-fit')) $('#e-fit').onclick=()=>openFitModal(e); // 地形に合わせる：モーダルで最大/中間/最小を選択（各高さ値を表示）
   $('#e-dir').onchange=ev=>{e.relDir=ev.target.value; upd('relDir');};
   if($('#e-mmode')) $('#e-mmode').onchange=ev=>{ const v=ev.target.value; if(v==='none') delete e.margin; else if(v==='scalar') e.margin=(typeof e.margin==='number'?e.margin:0); else e.margin={front:0,back:0,left:0,right:0}; persist(); renderEditor(); };
   if($('#e-margin')) $('#e-margin').oninput=ev=>{ e.margin=Math.max(0,Math.round(+ev.target.value||0)); refreshBasic(e,'margin'); persist(); };
@@ -994,12 +1000,14 @@ function renderTParams(){
     if(Area.nestable(e)) rows += frRow('group','', groupSelectHtml(e), '','','', '', 'fp'); // nestable(area/childplan)=親グループ選択行（land/plan 両方で表示）
     box.innerHTML = meta + rows;   // 説明は書かない（必要な説明は「?」モーダルに集約）
     if(ht) ht.innerHTML = (landMode ? ''   // land では抽選/抽選結果削除/planに戻す（＝配置系以外）は出さない
-      : (rand ? '<button class="pri" id="ra-run">抽選</button><button id="ra-clear">抽選結果削除</button>'
-              : (Area.isExpanded(e) ? '<button id="cp-tofoot">planに戻す</button>' : '')))   // planに戻すは childplan（opt:expandedplan）のみ。基底 area は戻す先が無いので非表示
+      : (rand ? '<button class="pri" id="ra-run">抽選</button><button id="ra-clear">抽選結果削除</button><button id="ar-toarea" title="randomarea→area（抽選結果の子を削除・散布設定を除去）">areaに変換</button>'
+              : (Area.isExpanded(e) ? '<button id="cp-tofoot">planに戻す</button>' : '<button id="ar-torand" title="area→randomarea（散布設定を付与）">randomareaに変換</button>')))   // planに戻すは childplan（opt:expandedplan）のみ。基底 area⇔randomarea は変換ボタンで相互変換
       + '<span class="qbtn" id="area-help" role="button" tabindex="0" title="areaの説明">?</span>';   // 抽選/抽選結果削除/planに戻すは能力別・説明は「?」へ
     wireAreaFields(e, flds);
     if(!landMode && rand) wireRandomButtons(e);
     else if(!landMode && $('#cp-tofoot')) $('#cp-tofoot').onclick=()=>{ snapshot(); const n=collapseToPlan(e, sel); selOne(-1); persist(); renderEntries(); renderEditor(); render(); status('planに戻す'+(n?'（子'+n+'件を削除・Undo可）':'（Undo可）'), 4000); };
+    if($('#ar-torand')) $('#ar-torand').onclick=()=>{ snapshot(); convertArea(e,true); selOne(plan.entries.indexOf(e)); persist(); renderEntries(); renderEditor(); render(); status('randomarea に変換しました（Undo可）'); };
+    if($('#ar-toarea')) $('#ar-toarea').onclick=()=>{ snapshot(); const n=convertArea(e,false); selOne(plan.entries.indexOf(e)); persist(); renderEntries(); renderEditor(); render(); status('area に変換しました'+(n?'（抽選結果 '+n+'件を削除）':'')+'（Undo可）'); };
     if($('#area-help')) $('#area-help').onclick=()=>$('#areahelp').classList.add('on');
     if(Area.nestable(e)) wireGroupSel(e); // land でもネスト可（親グループ選択）
     return; }
@@ -1777,6 +1785,12 @@ function areaPolyVertex(e,dir){ const p=e.params; if(!p||p.shape!=='POLY'||!p.pt
   if(dir>0){ let bi=0,bl=-1; for(let i=0,n=p.pts.length;i<n;i++){ const a=p.pts[i],b=p.pts[(i+1)%n], l=(a.d-b.d)*(a.d-b.d)+(a.w-b.w)*(a.w-b.w); if(l>bl){bl=l;bi=i;} } const a=p.pts[bi],b=p.pts[(bi+1)%p.pts.length]; p.pts.splice(bi+1,0,{d:Math.round((a.d+b.d)/2),w:Math.round((a.w+b.w)/2)}); }
   else { if(p.pts.length<=3){ status('多角形は最少3頂点です'); return; } p.pts.pop(); }
   persist(); renderEntries(); renderTParams(); render(); }
+// area(基底) ⇔ randomarea 変換。toRand=true: opt=rand＋散布フィールド既定を補完／false: 抽選結果の子を削除し opt・散布フィールドを除去。戻り値=削除した子数。
+function convertArea(e, toRand){ e.params=e.params||Area.defaults(e.opt);
+  if(toRand){ e.opt=Area.OPT_RAND; const d=Area.defaults(Area.OPT_RAND); Area.randomFields().forEach(([k])=>{ if(e.params[k]==null) e.params[k]=d[k]; }); return 0; }
+  const n=plan.entries.filter(x=>x.group===e.id && x.rndGenerated).length;   // 抽選結果削除と同じ基準（手動ネストの子は保持）
+  plan.entries=plan.entries.filter(x=>!(x.group===e.id && x.rndGenerated));
+  delete e.opt; Area.randomFields().forEach(([k])=>{ delete e.params[k]; }); return n; }
 function wireRandomButtons(e){ const p=e.params;   // random 能力の area 専用ボタン（抽選/抽選結果削除）
   $('#ra-run').onclick=(ev)=>{ if(scatterBusy) return; scatterBusy=true; flashBtn(ev.currentTarget); p.seed=Math.floor(Math.random()*1e9); scatterArea(e).finally(()=>{ scatterBusy=false; busy(false); }); };
   $('#ra-clear').onclick=()=>{ plan.entries=plan.entries.filter(x=>!(x.group===e.id && x.rndGenerated)); sel=-1; selset.clear(); persist();renderEntries();renderEditor();render(); status('抽選結果を削除（手動ネストの子は保持）'); };
@@ -2271,12 +2285,15 @@ function terrainHRange(e){ const g=landSyncGrid(); if(!g) return null; const sh=
     const a0=Math.max(0,Math.floor((Math.min(...ds)-d0)/cs)), a1=Math.min(gD-1,Math.floor((Math.max(...ds)-d0)/cs)), b0=Math.max(0,Math.floor((Math.min(...ws)-w0)/cs)), b1=Math.min(gW-1,Math.floor((Math.max(...ws)-w0)/cs));
     for(let cd=a0;cd<=a1;cd++) for(let cw=b0;cw<=b1;cw++){ const bd=d0+cd*cs, bw=w0+cw*cs; if(sh.shape==='POLY'? pointInPoly(pts,bd,bw) : true) hit(cd,cw); } }
   return n? {min:lo, max:hi, count:n} : null; }
-// 「地形に合わせる」：自エントリ footprint 内の地形 最大/最小高さに relPos.h を設定。
-function fitEntryH(e, mode){ const r=terrainHRange(e);
+// 「地形に合わせる」：footprint 内の地形 最大/中間/最小 をモーダルで選択（各高さ値を提示）。中間＝最大と最小の中点。
+function openFitModal(e){ const r=terrainHRange(e);
   if(!r){ status('footprint 内に生成済みの地形がありません（footprint 設定／地形生成を確認）'); return; }
-  const h=(mode==='max')?r.max:(mode==='min')?r.min:Math.round((r.min+r.max)/2); // 中間＝最大と最小の中点
-  e.relPos=e.relPos||{d:0,h:0,w:0}; e.relPos.h=h;
-  persist(); renderEntries(); renderEditor(); render(); status('地形の'+({max:'最大',mid:'中間',min:'最小'}[mode]||'')+'高さ h'+h+' に合わせました（'+r.count.toLocaleString()+' マス）'); }
+  const mid=Math.round((r.min+r.max)/2);
+  $('#fith-sub').textContent='footprint 内の生成済み地形 '+r.count.toLocaleString()+' マス（最小 h'+r.min+'〜最大 h'+r.max+'）';
+  const set=(id,label,h)=>{ const b=$('#'+id); if(!b) return; b.textContent=label+'：h'+h; b.onclick=()=>{ applyFitH(e,h,label); $('#fithmodal').classList.remove('on'); }; };
+  set('fith-max','最大',r.max); set('fith-mid','中間',mid); set('fith-min','最小',r.min);
+  $('#fithmodal').classList.add('on'); }
+function applyFitH(e,h,label){ e.relPos=e.relPos||{d:0,h:0,w:0}; e.relPos.h=h; persist(); renderEntries(); renderEditor(); render(); status('地形の'+label+'高さ h'+h+' に合わせました'); }
 // 生成：layer>0 の area を種（layer 昇順で塗る＝高 layer が後がち）に、間を緩和補間して高さマップを作る。
 // 地形パラメータは area ごと（layer>0 の時のみ有効）。傾斜距離=0へ減衰する距離(ブロック)、ぼかし=斜面を平均化する回数。
 function areaSlope(e){ const v=e&&e.params?e.params.slopeDist:null; return Math.max(0,(v==null?(SETTINGS.slopeDef!=null?SETTINGS.slopeDef:24):v)|0); }
@@ -2388,6 +2405,7 @@ function boot(){
   $('#save').onclick=openSaveModal;   // 保存モーダル（plan / landform / preset を各行から・mc-blueprint と同じ画面）
   $('#savemodal').onclick=e=>{ if(e.target.id==='savemodal') $('#savemodal').classList.remove('on'); };
   $('#loadmodal').onclick=e=>{ if(e.target.id==='loadmodal') $('#loadmodal').classList.remove('on'); };
+  if($('#fithmodal')) $('#fithmodal').onclick=e=>{ if(e.target.id==='fithmodal') $('#fithmodal').classList.remove('on'); }; // 背景タップで閉じる
   $('#sv-plan').onclick=async(ev)=>{ const b=ev.currentTarget; if(await savePlanPicker(fnameOf('#sv-plan-name', planName))) flashBtn(b); };
   $('#sv-land').onclick=async(ev)=>{ const b=ev.currentTarget; if(await saveLandPicker(fnameOf('#sv-land-name', planName+'_land'))) flashBtn(b); };
   $('#sv-preset').onclick=()=>exportAllPresets(fnameOf('#sv-preset-name', 'user_presets'));
