@@ -416,7 +416,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.40';
+const APP_VERSION='2.41';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -2155,13 +2155,19 @@ function renderLand(){ const g=landSyncGrid();
   const [hlo,hhi]=landHeightRange(), hspan=(hhi>hlo)?(hhi-hlo):1, hMaxAbs=Math.max(Math.abs(hlo),Math.abs(hhi),1); // 高さ色スケール（ヒートマップと area 色で共通）
   { const lm=$('#lf-lmin'), lx=$('#lf-lmax'); if(lm) lm.textContent=hlo; if(lx) lx.textContent=hhi; // 凡例に現時点の min/max 高さを表示
     const z=$('#lf-zero'); if(z){ if(hhi>hlo && 0>=hlo && 0<=hhi){ z.style.display='block'; z.style.left=((0-hlo)/(hhi-hlo)*100)+'%'; } else z.style.display='none'; } } // 高さ0(色なし)の位置に目印。0が範囲外なら隠す
-  if(SETTINGS.showHeat){ const stride=Math.max(1, Math.ceil(Math.sqrt(cells/LAND_DRAW_CELLS))); // 広域は間引き描画
-    const cs=g.cs, bs=s*cs*stride;
-    ctx.save();
-    for(let cd=0; cd<g.gD; cd+=stride) for(let cw=0; cw<g.gW; cw+=stride){ const v=getCell(cd,cw); if(v===-1) continue; /* ③未生成セルは色なし */
-      const a=Math.min(0.6, Math.abs(v)/hMaxAbs*0.6); if(a<0.02) continue; // h0 は透明に近づく（0 から離れるほど濃く）
-      const bd=g.d0+cd*cs, bw=g.w0+cw*cs, [x,y]=w2c(bd,bw); ctx.globalAlpha=a; ctx.fillStyle=landColor((v-hlo)/hspan); ctx.fillRect(x-s/2, y-(cs*stride-1)*s-s/2, bs+0.6, bs+0.6); }
-    ctx.restore(); }
+  if(SETTINGS.showHeat){ const cs=g.cs, W=cv.width, H=cv.height; // 間引き(stride)は「全体」でなく「画面内セル数」で決める＝寄るほど細かく（ズームが効く）
+    const wMin=(0-camo.x)/s, wMax=(W-camo.x)/s, dMin=(camo.y-H)/s, dMax=camo.y/s; // canvas→world 逆変換（w2c の逆）で可視範囲
+    let cwA=Math.floor((wMin-g.w0)/cs)-1, cwB=Math.ceil((wMax-g.w0)/cs)+1, cdA=Math.floor((dMin-g.d0)/cs)-1, cdB=Math.ceil((dMax-g.d0)/cs)+1; // ±1 セル余白
+    cwA=Math.max(0,cwA); cwB=Math.min(g.gW-1,cwB); cdA=Math.max(0,cdA); cdB=Math.min(g.gD-1,cdB);
+    if(cwB>=cwA && cdB>=cdA){ const visCells=(cdB-cdA+1)*(cwB-cwA+1);
+      const stride=Math.max(1, Math.ceil(Math.sqrt(visCells/LAND_DRAW_CELLS))); // 画面内セル数で間引き（寄ると stride→1＝1マス解像度）
+      cdA-=cdA%stride; cwA-=cwA%stride; // stride 格子に整列（パンでちらつかない）
+      const bs=s*cs*stride;
+      ctx.save();
+      for(let cd=cdA; cd<=cdB; cd+=stride) for(let cw=cwA; cw<=cwB; cw+=stride){ const v=getCell(cd,cw); if(v===-1) continue; /* ③未生成セルは色なし */
+        const a=Math.min(0.6, Math.abs(v)/hMaxAbs*0.6); if(a<0.02) continue; // h0 は透明に近づく（0 から離れるほど濃く）
+        const bd=g.d0+cd*cs, bw=g.w0+cw*cs, [x,y]=w2c(bd,bw); ctx.globalAlpha=a; ctx.fillStyle=landColor((v-hlo)/hspan); ctx.fillRect(x-s/2, y-(cs*stride-1)*s-s/2, bs+0.6, bs+0.6); }
+      ctx.restore(); } }
   const rng=landRange();
   { const [x0,y0]=w2c(rng.d[1], rng.w[0]), [x1,y1]=w2c(rng.d[0], rng.w[1]); ctx.strokeStyle='#4F8A7B'; ctx.lineWidth=1.5; ctx.strokeRect(x0-s/2, y0-s/2, (x1-x0)+s, (y1-y0)+s); }
   drawFootprintLabels(plan.footprint); // footprint にも 名前/座標/h/サイズ トグルを適用（land タブ）
