@@ -416,7 +416,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.39';
+const APP_VERSION='2.40';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1783,6 +1783,10 @@ function wireRandomButtons(e){ const p=e.params;   // random 能力の area 専�
 
 /* ---------- 保存先（File System Access API + IndexedDB）: mc-blueprint から流用 ---------- */
 const FS_OK=!!(window.showDirectoryPicker);
+// ピッカーの開始フォルダ：読込・保存・保存先設定で同じ id を使い、ブラウザが id ごとに覚える「最後のフォルダ」を共有する（リロード後も保持）。
+// startIn(フォルダ指定)は id の記憶より優先されるため、その id を一度も使っていない時だけ渡す。
+const pickerStart=(opt,dir)=>{ try{ if(dir && !localStorage.getItem('picker-used:'+opt.id)) opt.startIn=dir; }catch(_){ if(dir) opt.startIn=dir; } return opt; };
+const pickerUsed=id=>{ try{ localStorage.setItem('picker-used:'+id,'1'); }catch(_){} };
 const IS_IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);   // iPhone/iPad（iPadOS は Mac を名乗るのでタッチで判定）
 let _dbP=null;   // DB接続は1本に共有（毎回 open する作りは遅く・読書の競合で不安定になるため）
 function openDb(){ return _dbP||(_dbP=new Promise((res,rej)=>{ const r=indexedDB.open('cb',1);
@@ -1801,9 +1805,9 @@ let DIR=null;    // plan の保存＋plan参照の読込フォルダ
 let SDIR=null;   // structure 参照の読込フォルダ（読取専用・任意）
 let LDIR=null;   // landform（地形）の保存/読込フォルダ（任意）
 const refDir=kind=>(kind==='structure'?SDIR:DIR);   // 参照 type 別の既定読込フォルダ
-async function pickDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-plan'}); DIR=h; try{await idbSet('dir_plan',h);}catch(_){} renderCfg(); status('保存先: '+h.name); }catch(_){} }
-async function pickStructDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'read',id:'cb-structure'}); SDIR=h; try{await idbSet('dir_structure',h);}catch(_){} renderCfg(); status('structure 読込先: '+h.name); }catch(_){} }
-async function pickLandDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-land'}); LDIR=h; try{await idbSet('dir_land',h);}catch(_){} renderCfg(); status('landform 保存/読込先: '+h.name); }catch(_){} }
+async function pickDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-plan'}); DIR=h; pickerUsed('cb-plan'); try{await idbSet('dir_plan',h);}catch(_){} renderCfg(); status('保存先: '+h.name); }catch(_){} }
+async function pickStructDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'read',id:'cb-structure'}); SDIR=h; pickerUsed('cb-structure'); try{await idbSet('dir_structure',h);}catch(_){} renderCfg(); status('structure 読込先: '+h.name); }catch(_){} }
+async function pickLandDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-landform'}); LDIR=h; pickerUsed('cb-landform'); try{await idbSet('dir_land',h);}catch(_){} renderCfg(); status('landform 保存/読込先: '+h.name); }catch(_){} }
 const FILES_KEY='city-blueprint:files';
 let FILES={plan:null, landform:null, preset:null};   // 読み込んだファイル名（読込モーダルに表示・一時保存）
 function setLoaded(kind, name){ FILES[kind]=name; try{ localStorage.setItem(FILES_KEY, JSON.stringify(FILES)); }catch(_){} renderLoaded(); }
@@ -1860,8 +1864,8 @@ function parseChild(text){ try{ const j=JSON.parse(text);
 async function pickRefFile(kind){
   let file=null; const d=refDir(kind);
   if(window.showOpenFilePicker){
-    try{ const opts={types:[{description:'JSON',accept:{'application/json':['.json']}}], id:(kind==='structure'?'cb-structure':'cb-plan')}; if(d) opts.startIn=d;
-      const [h]=await window.showOpenFilePicker(opts); file=await h.getFile(); }
+    try{ const opts={types:[{description:'JSON',accept:{'application/json':['.json']}}], id:(kind==='structure'?'cb-structure':'cb-plan')}; pickerStart(opts,d);
+      const [h]=await window.showOpenFilePicker(opts); pickerUsed(opts.id); file=await h.getFile(); }
     catch(err){ if(err && err.name==='AbortError') return null; status('選択できません: '+((err&&err.message)||err)); return null; }
   } else {
     file=await new Promise(res=>{ const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json'; inp.onchange=()=>res((inp.files&&inp.files[0])||null); inp.click(); });
@@ -1945,8 +1949,8 @@ async function savePlanPicker(name){
   if(window.showSaveFilePicker){
     try{
       const opts={ suggestedName:name+'.json', types:[{description:'plan.json',accept:{'application/json':['.json']}}], id:'cb-plan' };
-      if(DIR) opts.startIn=DIR;                    // 保存先フォルダ設定時はそこを初期表示
-      const h=await window.showSaveFilePicker(opts);
+      pickerStart(opts,DIR);                       // 読込と同じ id＝同じフォルダ（初回のみ保存先フォルダ）
+      const h=await window.showSaveFilePicker(opts); pickerUsed(opts.id);
       const w=await h.createWritable(); await w.write(text); await w.close();
       await libPut(h.name||(name+'.json'), text);   // アプリ内ライブラリにも保管
       setPlanName((h.name||name).replace(/\.json$/,'')); // 次回の既定名に反映
@@ -1966,7 +1970,7 @@ function loadUserPresets(){ try{ USER_PRESETS=JSON.parse(localStorage.getItem(UP
 function saveUserPresets(){ let ok=true; try{ localStorage.setItem(UP_KEY, JSON.stringify(USER_PRESETS)); }catch(err){ ok=err; } writePresetFile(); return ok; } // 端末(localStorage)に保存＋フォルダ設定時はそこへ自動書出
 async function writePresetFile(){ if(!PDIR) return; try{ if(await ensurePerm(PDIR)){ const fh=await PDIR.getFileHandle('user_presets.json',{create:true}), w=await fh.createWritable(); await w.write(JSON.stringify({version:APP_VERSION,presets:USER_PRESETS},null,2)); await w.close(); } }catch(_){} }
 async function loadPresetFile(){ if(!PDIR) return; try{ if(await ensurePerm(PDIR)){ const fh=await PDIR.getFileHandle('user_presets.json'); const j=JSON.parse(await (await fh.getFile()).text()); if(j&&j.presets&&typeof j.presets==='object'){ for(const ty of Object.keys(j.presets)){ const mp=j.presets[ty]||{}; for(const nm of Object.keys(mp)){ if(mp[nm]&&typeof mp[nm]==='object') (USER_PRESETS[ty]=USER_PRESETS[ty]||{})[nm]=mp[nm]; } } try{localStorage.setItem(UP_KEY,JSON.stringify(USER_PRESETS));}catch(_){} } } }catch(_){} }
-async function pickPresetDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-presets'}); PDIR=h; try{await idbSet('dir_presets',h);}catch(_){} await loadPresetFile(); writePresetFile(); renderCfg(); if(sel>=0) renderTParams(); status('presetフォルダ: '+h.name); }catch(_){} }
+async function pickPresetDir(){ if(!FS_OK){status('この端末はフォルダ保存に非対応');return;} try{ const h=await window.showDirectoryPicker({mode:'readwrite',id:'cb-presets'}); PDIR=h; pickerUsed('cb-presets'); try{await idbSet('dir_presets',h);}catch(_){} await loadPresetFile(); writePresetFile(); renderCfg(); if(sel>=0) renderTParams(); status('presetフォルダ: '+h.name); }catch(_){} }
 function errText(r){ return (r&&r.name?r.name+': ':'')+((r&&r.message)||String(r)); }
 function pmsg(m,err){ const el=$('#pmsg'); if(el){ el.textContent=m; el.classList.toggle('err',!!err); } status(m); } // モーダル内＋下部statusの両方に表示
 function downloadFile(text,fname){ const b=new Blob([text],{type:'application/json'}), a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=fname; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
@@ -1985,7 +1989,7 @@ const presetsJsonText=()=>JSON.stringify({version:APP_VERSION, presets:USER_PRES
 async function exportAllPresets(fname){ if(!hasUserPresets()){ pmsg('書出不可：ユーザープリセットがありません',1); return; }
   const text=presetsJsonText();
   if(window.showSaveFilePicker){ // 対応環境：保存先ファイルを指定して保存（設定した preset フォルダを初期表示）
-    try{ const opts={suggestedName:(fname||'user_presets')+'.json', types:[{description:'JSON',accept:{'application/json':['.json']}}], id:'cb-presets'}; if(PDIR) opts.startIn=PDIR; const h=await window.showSaveFilePicker(opts); const w=await h.createWritable(); await w.write(text); await w.close(); savedAs('preset', h.name); pmsg('書き出しました：'+h.name); }
+    try{ const opts={suggestedName:(fname||'user_presets')+'.json', types:[{description:'JSON',accept:{'application/json':['.json']}}], id:'cb-presets'}; pickerStart(opts,PDIR); const h=await window.showSaveFilePicker(opts); pickerUsed(opts.id); const w=await h.createWritable(); await w.write(text); await w.close(); savedAs('preset', h.name); pmsg('書き出しました：'+h.name); }
     catch(err){ if(err&&err.name!=='AbortError') pmsg('書出失敗：'+errText(err),1); } return;
   }
   let name=fname||prompt('書き出すファイル名', 'user_presets'); if(name===null) return; // 非対応(iOS等)は名前指定ダウンロード（保存モーダルからは名前欄の名前）
@@ -2000,8 +2004,8 @@ async function importPresetFiles(files){ let n=0; for(const f of files){ try{ co
   const r=saveUserPresets(); if(r!==true){ pmsg('取込の保存に失敗：'+errText(r),1); } else { pmsg('取り込みました：'+n+'件'); } renderTParams(); }
 async function importPresetsPrompt(){ // 開く/参照と同じくピッカー系(showOpenFilePicker)＋file入力フォールバック
   if(window.showOpenFilePicker){
-    try{ const opts={types:[{description:'JSON',accept:{'application/json':['.json']}}], multiple:true, id:'cb-presets'}; if(PDIR) opts.startIn=PDIR;
-      const hs=await window.showOpenFilePicker(opts); await importPresetFiles(await Promise.all(hs.map(h=>h.getFile()))); setLoaded('preset', hs.map(h=>h.name).join(', ')); }
+    try{ const opts={types:[{description:'JSON',accept:{'application/json':['.json']}}], multiple:true, id:'cb-presets'}; pickerStart(opts,PDIR);
+      const hs=await window.showOpenFilePicker(opts); pickerUsed(opts.id); await importPresetFiles(await Promise.all(hs.map(h=>h.getFile()))); setLoaded('preset', hs.map(h=>h.name).join(', ')); }
     catch(err){ if(err&&err.name!=='AbortError') pmsg('取込失敗：'+errText(err),1); }
     return;
   }
@@ -2328,7 +2332,7 @@ function renderLandSel(){ const g=$('#lf-selgrp'); if(!g) return;
   g.innerHTML='<span class="grp"><label>選択 '+idOf(e)+'</label><button id="lf-del">削除</button></span>';
   const del=$('#lf-del'); if(del) del.onclick=landDelSel; }
 async function saveLandPicker(name){ const text=buildLandJson(); let nm=name||(planName+'_land');
-  if(window.showSaveFilePicker){ try{ const opts={suggestedName:nm+'.json', types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; if(LDIR||DIR) opts.startIn=LDIR||DIR; const h=await window.showSaveFilePicker(opts);
+  if(window.showSaveFilePicker){ try{ const opts={suggestedName:nm+'.json', types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; pickerStart(opts,LDIR||DIR); const h=await window.showSaveFilePicker(opts); pickerUsed(opts.id);
       const w=await h.createWritable(); await w.write(text); await w.close(); nm=(h.name||nm).replace(/\.json$/i,''); plan.landform=nm; persist(); savedAs('landform', nm+'.json'); status('地形を保存: '+h.name); return true;
     }catch(err){ if(err&&err.name==='AbortError') return false; status('保存できません: '+((err&&err.message)||err)); return false; } }
   await saveFile(text, nm+'.json'); plan.landform=nm; persist(); savedAs('landform', nm+'.json'); return true; }
@@ -2339,7 +2343,7 @@ function applyLandJson(text){ try{ const o=JSON.parse(text), l=landDef();
     selOne(-1); landSyncGrid(); landPersistNow(); renderLandCtrl(); render(); status('地形を読込しました');
   }catch(err){ status('地形JSONを読めません: '+((err&&err.message)||err)); } }
 function loadedLandName(name){ const nm=(name||'').replace(/\.json$/i,''); if(nm){ plan.landform=nm; persist(); } setLoaded('landform', name); } // 読込した地形名を保存側(plan.landform=#sv-land-name の既定)にも反映（保存と対称）
-async function openLandPicker(){ if(window.showOpenFilePicker){ try{ const opts={types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; if(LDIR||DIR) opts.startIn=LDIR||DIR; const [h]=await window.showOpenFilePicker(opts); applyLandJson(await (await h.getFile()).text()); loadedLandName(h.name); }catch(err){ if(err&&err.name!=='AbortError') status('開けません'); } return; }
+async function openLandPicker(){ if(window.showOpenFilePicker){ try{ const opts={types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; pickerStart(opts,LDIR||DIR); const [h]=await window.showOpenFilePicker(opts); pickerUsed(opts.id); applyLandJson(await (await h.getFile()).text()); loadedLandName(h.name); }catch(err){ if(err&&err.name!=='AbortError') status('開けません'); } return; }
   const inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(f){ applyLandJson(await f.text()); loadedLandName(f.name); } }; inp.click(); }
 
 function boot(){
@@ -2371,9 +2375,9 @@ function boot(){
   async function openPlanPicker(){
     if(FS_OK){
       try{
-        const opts={types:[{description:'plan.json',accept:{'application/json':['.json']}}]};
-        if(DIR) opts.startIn=DIR;                 // 設定した保存先フォルダから開く
-        const [fh]=await window.showOpenFilePicker(opts);
+        const opts={types:[{description:'plan.json',accept:{'application/json':['.json']}}], id:'cb-plan'};
+        pickerStart(opts,DIR);                    // 保存と同じ id＝同じフォルダで開く
+        const [fh]=await window.showOpenFilePicker(opts); pickerUsed(opts.id);
         const f=await fh.getFile(); const txt=await f.text(); await libPut(f.name, txt); setPlanName(f.name.replace(/\.json$/i,'')); importPlan(txt); setLoaded('plan', f.name);   // 開いた plan をライブラリへ＋保存名の既定を読込ファイル名に（変更なし=上書き）
       }catch(err){ if(err && err.name!=='AbortError') status('開けません: '+err.message); }
       return;
