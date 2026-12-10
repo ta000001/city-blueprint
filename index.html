@@ -422,7 +422,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.45';
+const APP_VERSION='2.46';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -1007,9 +1007,7 @@ function renderTParams(){
     if(!landMode && rand) wireRandomButtons(e);
     else if(!landMode && $('#cp-tofoot')) $('#cp-tofoot').onclick=()=>{ snapshot(); const n=collapseToPlan(e, sel); selOne(-1); persist(); renderEntries(); renderEditor(); render(); status('planに戻す'+(n?'（子'+n+'件を削除・Undo可）':'（Undo可）'), 4000); };
     if($('#ar-torand')) $('#ar-torand').onclick=()=>{ snapshot(); convertArea(e,true); selOne(plan.entries.indexOf(e)); persist(); renderEntries(); renderEditor(); render(); status('randomarea に変換しました（Undo可）'); };
-    if($('#ar-toarea')) $('#ar-toarea').onclick=()=>{ const cn=plan.entries.filter(x=>x.group===e.id && x.rndGenerated).length; // 抽選結果の子を消す前に確認（手動ネストの子は対象外）
-      if(cn && !confirm('randomarea→area に変換すると抽選結果の子 '+cn+' 件が削除されます。よろしいですか？（手動ネストの子は保持・Undo可）')){ status('変換を中止しました'); return; }
-      snapshot(); const n=convertArea(e,false); selOne(plan.entries.indexOf(e)); persist(); renderEntries(); renderEditor(); render(); status('area に変換しました'+(n?'（抽選結果 '+n+'件を削除）':'')+'（Undo可）'); };
+    if($('#ar-toarea')) $('#ar-toarea').onclick=()=>{ snapshot(); const n=convertArea(e,false); selOne(plan.entries.indexOf(e)); persist(); renderEntries(); renderEditor(); render(); status('area に変換しました'+(n?'（抽選結果 '+n+'件を削除）':'')+'（Undo可）'); }; // 確認なし・status で削除件数を通知
     if($('#area-help')) $('#area-help').onclick=()=>$('#areahelp').classList.add('on');
     if(Area.nestable(e)) wireGroupSel(e); // land でもネスト可（親グループ選択）
     return; }
