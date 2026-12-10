@@ -416,7 +416,7 @@ body.mode-nest .p-entries,body.mode-nest .p-params,body.mode-nest .p-json{displa
 </div></div></div>
 
 <script>
-const APP_VERSION='2.38';
+const APP_VERSION='2.39';
 /* =====================================================================
    plan.json データ契約（取り違え注意）
    ● mod(SceneRunner/Params.resolve)が読むのは: type/relPos/relDir/margin/ground/params/plan/structure のみ。
@@ -2338,8 +2338,9 @@ function applyLandJson(text){ try{ const o=JSON.parse(text), l=landDef();
     else { land=l; l.cellSize=1; landSyncGrid(); if(Array.isArray(o.cells)) o.cells.forEach(c=>{ if(c&&typeof c.d==='number'&&typeof c.w==='number'){ const cd=Math.floor((c.d-land.d0)/land.cellSize), cw=Math.floor((c.w-land.w0)/land.cellSize); if(cd>=0&&cd<land.gD&&cw>=0&&cw<land.gW) land.heights[cd*land.gW+cw]=(typeof c.h==='number'?c.h:-1); } }); } // 旧(d,h,w)形式も読める
     selOne(-1); landSyncGrid(); landPersistNow(); renderLandCtrl(); render(); status('地形を読込しました');
   }catch(err){ status('地形JSONを読めません: '+((err&&err.message)||err)); } }
-async function openLandPicker(){ if(window.showOpenFilePicker){ try{ const opts={types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; if(LDIR||DIR) opts.startIn=LDIR||DIR; const [h]=await window.showOpenFilePicker(opts); applyLandJson(await (await h.getFile()).text()); setLoaded('landform', h.name); }catch(err){ if(err&&err.name!=='AbortError') status('開けません'); } return; }
-  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(f){ applyLandJson(await f.text()); setLoaded('landform', f.name); } }; inp.click(); }
+function loadedLandName(name){ const nm=(name||'').replace(/\.json$/i,''); if(nm){ plan.landform=nm; persist(); } setLoaded('landform', name); } // 読込した地形名を保存側(plan.landform=#sv-land-name の既定)にも反映（保存と対称）
+async function openLandPicker(){ if(window.showOpenFilePicker){ try{ const opts={types:[{description:'landform json',accept:{'application/json':['.json']}}], id:'cb-landform'}; if(LDIR||DIR) opts.startIn=LDIR||DIR; const [h]=await window.showOpenFilePicker(opts); applyLandJson(await (await h.getFile()).text()); loadedLandName(h.name); }catch(err){ if(err&&err.name!=='AbortError') status('開けません'); } return; }
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json'; inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; if(f){ applyLandJson(await f.text()); loadedLandName(f.name); } }; inp.click(); }
 
 function boot(){
   $('#add').onclick=()=>{ if(!SCHEMA){status('データ未読込');return;} const pos=(sel>=0&&plan.entries[sel])?plan.entries[sel].relPos:{d:cursor.d,h:0,w:cursor.w}; const ne=newEntry($('#addtype').value); ne.relPos={d:pos.d||0,h:pos.h||0,w:pos.w||0}; plan.entries.push(ne); selOne(plan.entries.length-1); cursor={d:ne.relPos.d,w:ne.relPos.w}; persist(); renderEntries(); renderEditor(); render(); };
